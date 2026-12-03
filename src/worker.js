@@ -1,4 +1,4 @@
-// 803 元素搶答（Kahoot 式）後端：Cloudflare Pages 的 _worker.js，資料存在 D1（綁定名稱 DB）
+// 803 元素搶答（Kahoot 式）後端：Cloudflare Worker，資料存在 D1（綁定名稱 DB）
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const rid = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let ready = false;

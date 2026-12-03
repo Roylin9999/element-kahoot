@@ -1,9 +1,13 @@
-# Cloudflare Pages 設定（Git 自動部署時會讀這個檔）
+# Cloudflare Workers 設定（Git 自動部署時，Cloudflare 會用 npx wrangler deploy 讀這個檔）
 name = "element-kahoot"
-pages_build_output_dir = "."
+main = "src/worker.js"                 # 後端程式
 compatibility_date = "2025-01-01"
 
+[assets]
+directory = "public"                   # 網頁和插圖
+binding = "ASSETS"
+
 [[d1_databases]]
-binding = "DB"                                        # _worker.js 用 env.DB 存取資料庫
+binding = "DB"                         # 程式裡用 env.DB 存取資料庫
 database_name = "element-kahoot"
 database_id = "cd6738b5-5d37-4274-9767-9e5a183c597b"
