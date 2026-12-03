@@ -1,0 +1,9 @@
+# Cloudflare Pages 設定（Git 自動部署時會讀這個檔）
+name = "element-kahoot"
+pages_build_output_dir = "."
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"                                        # _worker.js 用 env.DB 存取資料庫
+database_name = "element-kahoot"
+database_id = "cd6738b5-5d37-4274-9767-9e5a183c597b"

@@ -5,9 +5,8 @@
 - `img/`：原子偵探與四隊角色插圖
 
 ## 部署（Cloudflare Pages + D1）
-1. Cloudflare 後台 → Storage & Databases → D1 → Create，名稱 `element-kahoot`。
-2. Workers & Pages → Create → Pages → Connect to Git → 選這個儲存庫。Build command 留空，Build output directory 填 `/`。
-3. 專案 → Settings → Bindings → Add → D1 database，Variable name 填 `DB`，選 `element-kahoot`。
-4. Deployments → 最新一筆 → Retry deployment。
+資料庫綁定已寫在 `wrangler.toml`（D1：element-kahoot），連上 Git 後推送就會自動部署。
+1. Workers & Pages → Create → Pages → Connect to Git → 選這個儲存庫。Build command 留空，Build output directory 填 `.`。
+2. 之後每次推送到 main 都會自動更新。
 
 資料表會在第一次有人開房間時自動建立，不用手動下 SQL。超過兩天的舊房間會自動清掉。
