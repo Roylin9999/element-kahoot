@@ -10,6 +10,8 @@ async function init(db) {
   ]);
   ready = true;
 }
+// 設定碼裡的等級 → 得分倍率（1=×1、2=×1.5、3=×2）
+const MULT = { 1: 1, 2: 1.5, 3: 2 };
 const digits = s => String(s || '').replace(/[^0-4]/g, '').split('').map(Number);
 
 async function api(req, env, url) {
@@ -80,7 +82,7 @@ async function api(req, env, url) {
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, +body.seat).first();
     if (!p || p.token !== body.token) return J({ error: 'kicked' }, 403);
     if (p.aq === room.qi) return J({ ok: true, dup: true });
-    const cfg = JSON.parse(room.cfg), mult = cfg.levels[p.seat - 1] || 1, choice = +body.choice, ok = choice === room.answer;
+    const cfg = JSON.parse(room.cfg), mult = MULT[cfg.levels[p.seat - 1]] || 1, choice = +body.choice, ok = choice === room.answer;
     const pts = ok ? Math.round((500 + 500 * Math.max(0, 1 - elapsed / room.dur)) * mult) : 0;
     await db.prepare('UPDATE players SET aq=?, choice=?, pts=?, ok=?, score=score+?, streak=? WHERE code=? AND seat=? AND aq<>?')
       .bind(room.qi, choice, pts, ok ? 1 : 0, pts, ok ? p.streak + 1 : 0, room.code, p.seat, room.qi).run();
