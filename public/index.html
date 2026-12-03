@@ -49,6 +49,7 @@ h1{margin:0;font-size:clamp(22px,4vw,30px);font-weight:900}h1 em{font-style:norm
 .timer{font-family:var(--sym);font-weight:700;font-size:clamp(36px,5vw,64px);width:2.2em;height:2.2em;border-radius:50%;display:grid;place-items:center;border:5px solid var(--sh);background:#fff;flex:none}
 .bar{height:14px;border:2.5px solid var(--sh);border-radius:999px;background:#fff;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--orange),var(--pink),var(--purple),var(--cyan));transition:width .25s linear}
 /* 大廳 */
+.qrbox{background:#fff;border:3px solid var(--sh);border-radius:20px;padding:14px;box-shadow:5px 5px 0 var(--sh);line-height:0}.qrbox svg{width:clamp(200px,24vw,320px);height:auto;display:block}
 .code{font-family:var(--sym);font-weight:700;font-size:clamp(80px,16vw,220px);line-height:1;letter-spacing:.08em;color:var(--pink);-webkit-text-stroke:4px var(--sh);paint-order:stroke fill}
 .seats{display:flex;flex-wrap:wrap;gap:8px}
 .seat{font-family:var(--sym);font-weight:700;font-size:24px;border:2.5px solid var(--sh);border-radius:14px;padding:4px 12px;background:var(--t);box-shadow:3px 3px 0 var(--c)}
@@ -74,6 +75,7 @@ h1{margin:0;font-size:clamp(22px,4vw,30px);font-weight:900}h1 em{font-style:norm
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div class="wrap" id="app"></div>
+<script src="qrcode.js"></script>
 <script>
 // ================= 可修改設定（老師改這裡） =================
 const CONFIG = {
@@ -158,6 +160,9 @@ function makeQ(type){
 }
 function buildSet(n){const T=['sort','zh2sym','sym2zh','note','odd'],out=[],seen=new Set();let g=0;while(out.length<n&&g++<900){const q=makeQ(T[out.length%T.length]);if(seen.has(q.key))continue;seen.add(q.key);out.push(q);}return shuffle(out);}
 
+/* ---------- QR Code ---------- */
+function qrSVG(text){ try{ const q=qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:8,margin:2,scalable:true}); }catch(e){ return ''; } }
+
 /* ================= 首頁 ================= */
 function home(msg=''){
   stopAll();
@@ -174,6 +179,8 @@ function home(msg=''){
     try{const r=await call('join',{code,seat,token:old&&old.code===code&&old.seat===seat?old.token:undefined});
       LS.set('me',{code,seat,token:r.token,team:r.team}); play();}catch(e){$('je').textContent=e.message;}};
   $('toHost').onclick=hostSetup;
+  const qr=new URLSearchParams(location.search).get('room');
+  if(qr && /^\d{4}$/.test(qr)){ $('jc').value=qr; $('js').focus(); }
 }
 
 /* ================= 學生端 ================= */
@@ -259,7 +266,10 @@ function renderHost(){
   const sig=[hs.phase,hs.qi,ps.length,ps.filter(p=>p.answered).length,ps.map(p=>p.seat).join(',')].join('|'); if(sig===last) return; last=sig;
   let h='';
   if(hs.phase==='lobby'){
-    h=`<div class="card center" style="--c:var(--pink)"><p class="big" style="margin:0">用平板打開這個網頁，輸入房號和座號</p><p class="muted sym" style="font-size:22px">${location.host}${location.pathname}</p><div class="code">${H.code}</div></div>
+    const joinURL=`${location.origin}${location.pathname}?room=${H.code}`;
+    h=`<div class="card center" style="--c:var(--pink)"><p class="big" style="margin:0">用平板掃 QR Code，輸入座號就能加入</p>
+       <div class="row" style="justify-content:center;gap:clamp(20px,4vw,60px)"><div class="qrbox">${qrSVG(joinURL)}</div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><p class="muted" style="font-size:20px">或打開網址輸入房號</p><p class="muted sym" style="font-size:22px;color:var(--ink)">${location.host}</p><div class="code">${H.code}</div></div></div></div>
        <div class="card"><div class="label">已加入 ${ps.length} 人（點座號可以移除）</div>
         <div class="teams">${TEAMS.map((t,k)=>`<div class="team" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="seats">${ps.filter(p=>p.team===k).map(p=>`<button class="seat" data-kick="${p.seat}">${pad2(p.seat)}</button>`).join('')||'<span class="muted">等待加入</span>'}</div></div>`).join('')}</div>
         <div class="row" style="justify-content:flex-end"><button class="btn" id="go" ${ps.length?'':'disabled'}>開始！（${H.qs.length} 題）</button></div></div>`;
