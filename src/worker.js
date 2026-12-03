@@ -8,6 +8,7 @@ async function init(db) {
     db.prepare(`CREATE TABLE IF NOT EXISTS rooms(code TEXT PRIMARY KEY, key TEXT, cfg TEXT, phase TEXT, qi INTEGER, total INTEGER, q TEXT, answer INTEGER, qstart INTEGER, dur INTEGER, created INTEGER)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS players(code TEXT, seat INTEGER, token TEXT, team INTEGER, score INTEGER DEFAULT 0, streak INTEGER DEFAULT 0, aq INTEGER DEFAULT -1, choice INTEGER, pts INTEGER DEFAULT 0, ok INTEGER DEFAULT 0, PRIMARY KEY(code, seat))`),
   ]);
+  try { await db.prepare('ALTER TABLE players ADD COLUMN name TEXT').run(); } catch (e) { /* 已經有這欄 */ }
   ready = true;
 }
 // 設定碼裡的等級 → 得分倍率（1=×1、2=×1.5、3=×2）
@@ -40,17 +41,22 @@ async function api(req, env, url) {
   if (path === 'join' && req.method === 'POST') {
     const room = await getRoom(body.code); if (!room) return J({ error: '找不到這個房號，請再確認一次' }, 404);
     const cfg = JSON.parse(room.cfg), seat = Math.floor(+body.seat);
+    const name = [...String(body.name || '').replace(/[\u0000-\u001f<>]/g, '').trim()].slice(0, 8).join('');
+    if (!name) return J({ error: '請輸入你的名字' }, 400);
     const max = cfg.levels.length || cfg.size;
     if (!(seat >= 1 && seat <= max)) return J({ error: `座號要在 1 到 ${max} 之間` }, 400);
     if (cfg.levels.length && !cfg.levels[seat - 1]) return J({ error: '這個座號不在名單裡，請確認座號' }, 400);
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, seat).first();
     if (p) {
-      if (p.token === body.token) return J({ token: p.token, team: p.team, seat });
+      if (p.token === body.token) {
+        await db.prepare('UPDATE players SET name=? WHERE code=? AND seat=?').bind(name, room.code, seat).run();
+        return J({ token: p.token, team: p.team, seat, name });
+      }
       return J({ error: '這個座號已經有人加入了。如果是你本人換了平板，請老師在主持台把這個座號移除後再加入。' }, 409);
     }
     const team = cfg.teams[seat - 1] ? cfg.teams[seat - 1] - 1 : (seat - 1) % 4, token = rid(10);
-    await db.prepare('INSERT INTO players(code,seat,token,team) VALUES(?,?,?,?)').bind(room.code, seat, token, team).run();
-    return J({ token, team, seat });
+    await db.prepare('INSERT INTO players(code,seat,token,team,name) VALUES(?,?,?,?,?)').bind(room.code, seat, token, team, name).run();
+    return J({ token, team, seat, name });
   }
 
   if (path === 'state' && req.method === 'GET') {
@@ -105,11 +111,11 @@ async function api(req, env, url) {
       } else return J({ error: 'bad action' }, 400);
     }
     const r2 = await getRoom(code);
-    const ps = await db.prepare('SELECT seat, team, score, streak, aq, choice, pts, ok FROM players WHERE code=? ORDER BY seat').bind(room.code).all();
+    const ps = await db.prepare('SELECT seat, name, team, score, streak, aq, choice, pts, ok FROM players WHERE code=? ORDER BY seat').bind(room.code).all();
     const showAns = r2.phase !== 'question';
     return J({
       phase: r2.phase, qi: r2.qi, total: r2.total, remain: r2.phase === 'question' ? Math.max(0, r2.qstart + r2.dur - now) : 0, dur: r2.dur,
-      players: ps.results.map(p => { const an = p.aq === r2.qi && r2.qi >= 0; return { seat: p.seat, team: p.team, score: p.score, answered: an, choice: showAns && an ? p.choice : null, ok: showAns && an ? !!p.ok : null, pts: showAns && an ? p.pts : 0 }; }),
+      players: ps.results.map(p => { const an = p.aq === r2.qi && r2.qi >= 0; return { seat: p.seat, name: p.name || '', team: p.team, score: p.score, answered: an, choice: showAns && an ? p.choice : null, ok: showAns && an ? !!p.ok : null, pts: showAns && an ? p.pts : 0 }; }),
     });
   }
   return J({ error: 'not found' }, 404);
