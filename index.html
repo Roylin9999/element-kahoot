@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>803 元素搶答</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&family=Fredoka:wght@500;600;700&display=swap">
+<style>
+:root{--bg1:#ffe3f1;--bg2:#fff6c9;--bg3:#d6f5ff;--ink:#2a1d3d;--muted:#6f6488;--card:#fff;--line:#eadff5;--soft:#fbf7ff;
+ --pink:#ff4fa3;--yellow:#ffc22e;--cyan:#1fb6ff;--purple:#9b5cff;--green:#22c97a;--orange:#ff8a3d;--bad:#ff4d6d;--sh:#2a1d3d;
+ --zh:"Zen Maru Gothic","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--sym:"Fredoka","Zen Maru Gothic",system-ui,sans-serif}
+[data-c=metal]{--c:var(--orange);--t:#fff0e3}[data-c=gas]{--c:var(--pink);--t:#ffe6f2}[data-c=stone]{--c:var(--purple);--t:#f0e7ff}[data-c=water]{--c:var(--cyan);--t:#e1f5ff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{font-family:var(--zh);font-weight:500;color:var(--ink);background:linear-gradient(135deg,var(--bg1),var(--bg2) 50%,var(--bg3)) fixed;font-size:17px;line-height:1.5;
+ padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.narrow{max-width:560px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,4vw,30px);font-weight:900}h1 em{font-style:normal;background:var(--yellow);padding:0 8px;border-radius:10px;margin-right:4px}
+.card{background:var(--card);border:2.5px solid var(--sh);border-radius:24px;padding:18px;box-shadow:6px 6px 0 var(--c,var(--purple));display:flex;flex-direction:column;gap:14px}
+.btn{border:2.5px solid var(--sh);background:var(--pink);color:#fff;border-radius:16px;padding:12px 24px;font-weight:900;font-size:19px;box-shadow:4px 4px 0 var(--sh)}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--sh)}.btn.alt{background:var(--yellow);color:#2a1d3d}.btn:disabled{opacity:.4}
+.ghost{background:var(--card);border:2px solid var(--sh);border-radius:999px;padding:6px 16px;font-weight:700;font-size:14px;box-shadow:3px 3px 0 var(--sh)}
+.in{padding:12px 14px;border:2.5px solid var(--sh);border-radius:14px;background:var(--soft);font-weight:900;font-size:22px;width:100%;text-align:center}
+.label{font-size:14px;font-weight:900;color:var(--purple);letter-spacing:.08em}
+.muted{color:var(--muted);font-weight:700;font-size:15px;margin:0}
+.err{color:var(--bad);font-weight:900;min-height:1.4em;margin:0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.sym{font-family:var(--sym);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:2px solid var(--line);background:var(--soft);border-radius:999px;padding:7px 16px;font-weight:700}
+.chip[aria-pressed=true]{background:var(--pink);color:#fff;border-color:var(--sh);box-shadow:2px 2px 0 var(--sh)}
+/* 四個答案色塊 */
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.o{border:3px solid var(--sh);border-radius:22px;box-shadow:5px 5px 0 var(--sh);display:flex;align-items:center;gap:14px;padding:14px 18px;font-weight:900;color:#fff;text-align:left;min-height:96px;font-size:clamp(20px,3.2vw,40px);position:relative}
+.o:nth-child(1){background:var(--pink)}.o:nth-child(2){background:var(--cyan)}.o:nth-child(3){background:var(--orange)}.o:nth-child(4){background:var(--green)}
+.o .shape{flex:none;width:1.3em;height:1.3em}
+.o.symo{font-family:var(--sym)}
+.o:active:not(:disabled){transform:translate(4px,4px);box-shadow:1px 1px 0 var(--sh)}
+.o.dim{opacity:.28}.o.right{outline:6px solid var(--yellow);outline-offset:3px}
+.o .cnt{margin-left:auto;font-family:var(--sym);background:#fff;color:var(--ink);border-radius:999px;padding:0 14px;border:2.5px solid var(--sh)}
+.play .o{min-height:clamp(110px,22vh,200px);justify-content:center;flex-direction:column;text-align:center;font-size:clamp(24px,6vw,44px)}
+.play .o .shape{width:1em;height:1em}
+.rad{font-family:"Noto Sans TC",sans-serif;font-weight:900;margin-right:.2em}
+/* 題目 */
+.qtag{align-self:flex-start;background:var(--yellow);border-radius:999px;padding:3px 14px;font-weight:900;font-size:15px}
+.qtext{font-weight:900;font-size:clamp(24px,3.8vw,54px);line-height:1.35}
+.qtext .big{font-family:var(--sym);color:var(--pink);font-size:1.4em}.bigchar{display:block;font-size:clamp(70px,11vw,150px);line-height:1.05}
+.timer{font-family:var(--sym);font-weight:700;font-size:clamp(36px,5vw,64px);width:2.2em;height:2.2em;border-radius:50%;display:grid;place-items:center;border:5px solid var(--sh);background:#fff;flex:none}
+.bar{height:14px;border:2.5px solid var(--sh);border-radius:999px;background:#fff;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--orange),var(--pink),var(--purple),var(--cyan));transition:width .25s linear}
+/* 大廳 */
+.code{font-family:var(--sym);font-weight:700;font-size:clamp(80px,16vw,220px);line-height:1;letter-spacing:.08em;color:var(--pink);-webkit-text-stroke:4px var(--sh);paint-order:stroke fill}
+.seats{display:flex;flex-wrap:wrap;gap:8px}
+.seat{font-family:var(--sym);font-weight:700;font-size:24px;border:2.5px solid var(--sh);border-radius:14px;padding:4px 12px;background:var(--t);box-shadow:3px 3px 0 var(--c)}
+.seat.done{background:var(--c);color:#fff}
+.teams{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.team{border:2.5px solid var(--sh);background:var(--t);border-radius:18px;padding:10px 14px;box-shadow:4px 4px 0 var(--c);display:flex;flex-direction:column;gap:4px;min-width:0}
+.team .tn{font-weight:900;display:flex;align-items:center;gap:8px;font-size:clamp(15px,1.7vw,22px)}.team img{width:52px;height:52px;object-fit:contain}
+.team .pts{font-family:var(--sym);font-weight:700;font-size:clamp(30px,4.5vw,64px);line-height:1;color:var(--c)}
+.team.lead{outline:5px solid var(--yellow);outline-offset:3px}
+.rank{display:flex;flex-direction:column;gap:8px}
+.rk{display:flex;align-items:center;gap:14px;background:var(--t);border:2.5px solid var(--sh);border-radius:16px;padding:8px 16px;font-weight:900;font-size:clamp(20px,2.6vw,34px)}
+.rk b{font-family:var(--sym);margin-left:auto}.rk .no{font-family:var(--sym);width:1.6em;height:1.6em;border-radius:50%;background:var(--yellow);display:grid;place-items:center;border:2.5px solid var(--sh)}
+.tally{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.tally span{border:2px solid var(--c);background:var(--t);border-radius:12px;padding:6px 10px;font-weight:900}.tally b{float:right;font-family:var(--sym);color:var(--c)}
+/* 學生端 */
+.hero{display:flex;align-items:center;gap:14px}.hero img{width:120px;height:120px;object-fit:contain;animation:bob 2.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(2deg)}}
+.big{font-size:clamp(28px,7vw,44px);font-weight:900;line-height:1.3}
+.center{align-items:center;text-align:center}
+.score{font-family:var(--sym);font-weight:700;font-size:clamp(56px,14vw,96px);line-height:1;color:var(--pink)}
+.pill{background:var(--card);border:2.5px solid var(--sh);border-radius:999px;padding:4px 16px;font-family:var(--sym);font-weight:700}
+.good{color:var(--green)}.badc{color:var(--bad)}
+@media (max-width:760px){.teams{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="wrap" id="app"></div>
+<script>
+// ================= 可修改設定（老師改這裡） =================
+const CONFIG = {
+  CLASS_NAME: '803',
+  DEFAULT_ROUNDS: 15,     // 預設題數
+  DEFAULT_SECONDS: 15,    // 預設每題秒數
+  CLASS_SIZE: 24,         // 沒貼設定碼時，可加入的最大座號
+  POLL_MS: 1000,          // 平板多久向伺服器問一次（毫秒）
+};
+// 題庫：[中文, 符號, 類別, 生活線索]；類別 metal 金字旁、gas 气字頭、stone 石字旁、water 有水
+const ELEMENTS = [
+  ['鋰','Li','metal','手機的充電電池就是用它做的，是最輕的金屬'],
+  ['鈉','Na','metal','很活潑，要泡在油裡保存；食鹽裡也有它'],
+  ['鉀','K','metal','很活潑，香蕉裡含有它，植物肥料也需要它'],
+  ['鎂','Mg','metal','燃燒時會發出刺眼的白光'],
+  ['鈣','Ca','metal','骨骼和牙齒的重要成分'],
+  ['鋇','Ba','metal','腸胃 X 光攝影喝的顯影劑含有它'],
+  ['鋁','Al','metal','質輕，表面氧化層能防鏽，常做窗框和飲料罐'],
+  ['鐵','Fe','metal','建築和機械最常用的金屬，潮濕時會生鏽'],
+  ['銅','Cu','metal','紅褐色，導電性佳，常用來做電線'],
+  ['鋅','Zn','metal','鍍在鐵上可以防鏽，乾電池外殼也用它'],
+  ['銀','Ag','metal','導電、導熱性是所有金屬中最好的'],
+  ['金','Au','metal','黃色、延展性最大、不易生鏽，常做飾品'],
+  ['鉛','Pb','metal','又重又軟，汽車的蓄電池裡有它'],
+  ['錫','Sn','metal','熔點低，焊接電路的焊料主要成分'],
+  ['鎳','Ni','metal','常用來做硬幣和電鍍'],
+  ['鈷','Co','metal','可以做成藍色顏料，也用在充電電池裡'],
+  ['鈦','Ti','metal','輕又堅固，用來做人工關節和眼鏡框'],
+  ['鎢','W','metal','熔點最高的金屬，傳統燈泡的燈絲'],
+  ['鉑','Pt','metal','俗稱白金，很昂貴的貴金屬'],
+  ['錳','Mn','metal','乾電池裡的黑色粉末含有它'],
+  ['鉻','Cr','metal','加進鋼裡變成不鏽鋼，表面亮晶晶'],
+  ['氫','H','gas','密度最小、最輕的氣體，可以燃燒'],
+  ['氦','He','gas','比空氣輕，用來填充飄浮的氣球'],
+  ['氮','N','gas','空氣中含量最多（約 78%），性質安定'],
+  ['氧','O','gas','可以助燃，呼吸和燃燒都需要它'],
+  ['氟','F','gas','牙膏裡加了含有它的化合物，用來預防蛀牙'],
+  ['氖','Ne','gas','通電會發出紅光，用在霓虹燈'],
+  ['氯','Cl','gas','黃綠色有毒氣體，自來水用它消毒'],
+  ['氬','Ar','gas','空氣中含量第三多，填充在燈泡裡'],
+  ['碳','C','stone','石墨可以導電做電極，鑽石硬度極高'],
+  ['矽','Si','stone','半導體晶片、太陽能板的核心材料'],
+  ['磷','P','stone','火柴盒側邊的摩擦面含有它'],
+  ['硫','S','stone','黃色固體，易碎、不導電，火山口常見'],
+  ['碘','I','stone','紫黑色固體，加熱會直接變成紫色氣體'],
+  ['硼','B','stone','耐熱玻璃（像實驗室的燒杯）裡加了它'],
+  ['汞','Hg','water','常溫下唯一的液態金屬，舊式溫度計裡的銀色液體'],
+  ['溴','Br','water','常溫下唯一的液態非金屬，暗紅色、有刺激性'],
+];
+// ===========================================================
+const CATS={metal:{rad:'釒',rule:'金字旁',name:'金屬'},gas:{rad:'气',rule:'气字頭',name:'氣體'},stone:{rad:'石',rule:'石字旁',name:'固態非金屬'},water:{rad:'氵',rule:'有水',name:'液體'}};
+const TEAMS=[{c:'metal',name:'金字旁隊',img:'B1'},{c:'gas',name:'气字頭隊',img:'B2'},{c:'stone',name:'石字旁隊',img:'B3'},{c:'water',name:'有水隊',img:'B4'}];
+const E=ELEMENTS.map(([zh,s,c,note])=>({zh,s,c,note}));
+const $=id=>document.getElementById(id), app=$('app');
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pad2=n=>String(n).padStart(2,'0');
+const LS={get(k,d){try{const v=localStorage.getItem('ek_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ek_'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('ek_'+k)}catch(e){}}};
+async function call(path,body){
+  const r=await fetch('/api/'+path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const j=await r.json().catch(()=>({error:'伺服器沒有回應'})); if(!r.ok) throw Object.assign(new Error(j.error||'error'),{status:r.status}); return j;
+}
+const SHAPES=['<svg class="shape" viewBox="0 0 24 24"><path d="M12 3 22 21H2Z" fill="#fff" stroke="#2a1d3d" stroke-width="2" stroke-linejoin="round"/></svg>',
+ '<svg class="shape" viewBox="0 0 24 24"><path d="M12 2 22 12 12 22 2 12Z" fill="#fff" stroke="#2a1d3d" stroke-width="2" stroke-linejoin="round"/></svg>',
+ '<svg class="shape" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#fff" stroke="#2a1d3d" stroke-width="2"/></svg>',
+ '<svg class="shape" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="#fff" stroke="#2a1d3d" stroke-width="2"/></svg>'];
+const header=(right='')=>`<header class="top"><h1><em>${CONFIG.CLASS_NAME}</em>元素搶答</h1>${right}</header>`;
+const optHTML=(q,extra=()=>'' ,cls=()=>'',tag='div')=>`<div class="opts">${q.opts.map((o,i)=>`<${tag} class="o ${q.cls||''} ${cls(i)}" data-i="${i}">${SHAPES[i]}<span>${o}</span>${extra(i)}</${tag}>`).join('')}</div>`;
+
+/* ---------- 出題 ---------- */
+function distract(e,n=3){const o=E.filter(x=>x!==e),same=shuffle(o.filter(x=>x.c===e.c)),diff=shuffle(o.filter(x=>x.c!==e.c));return shuffle(same.slice(0,2).concat(diff).slice(0,n));}
+const lab=e=>`${e.zh} <span class="sym">${e.s}</span>`;
+function mk(tag,html,right,wrong,cls,explain,key){const all=shuffle([right,...wrong]);return{tag,html,opts:all,answer:all.indexOf(right),cls,explain,key};}
+function makeQ(type){
+  const e=rnd(E), ex=`${e.zh}（${e.s}）｜${CATS[e.c].rule} → ${CATS[e.c].name}。${e.note}`;
+  if(type==='sort'){const f=c=>`<span class="rad">${CATS[c].rad}</span>${CATS[c].name}`;return mk('看部首分類',`<span class="bigchar">${e.zh}</span>它常溫下是哪一類？`,f(e.c),Object.keys(CATS).filter(c=>c!==e.c).map(f),'',ex,'sort'+e.s);}
+  if(type==='zh2sym') return mk('中文找符號',`「${e.zh}」的元素符號是？`,e.s,distract(e).map(x=>x.s),'symo',ex,'zs'+e.s);
+  if(type==='sym2zh') return mk('符號找中文',`<span class="big">${e.s}</span> 的中文是？`,e.zh,distract(e).map(x=>x.zh),'',ex,'sz'+e.s);
+  if(type==='note') return mk('生活線索',`線索：${e.note}<br>這是哪一個元素？`,lab(e),distract(e).map(lab),'',ex,'nt'+e.s);
+  const A=rnd(['metal','gas','stone']),three=shuffle(E.filter(x=>x.c===A)).slice(0,3),odd=rnd(E.filter(x=>x.c!==A));
+  return mk('找出不同類','哪一個和其他三個<b>不是同一類</b>？',lab(odd),three.map(lab),'',`${odd.zh}（${odd.s}）是${CATS[odd.c].rule}的${CATS[odd.c].name}；其他三個都是${CATS[A].rule}的${CATS[A].name}。`,'odd'+odd.s+three.map(x=>x.s).join(''));
+}
+function buildSet(n){const T=['sort','zh2sym','sym2zh','note','odd'],out=[],seen=new Set();let g=0;while(out.length<n&&g++<900){const q=makeQ(T[out.length%T.length]);if(seen.has(q.key))continue;seen.add(q.key);out.push(q);}return shuffle(out);}
+
+/* ================= 首頁 ================= */
+function home(msg=''){
+  stopAll();
+  app.className='wrap narrow';
+  app.innerHTML=`${header()}
+   <div class="card" style="--c:var(--pink)"><div class="hero"><img src="img/A1.webp" alt=""><div><div class="big">加入搶答！</div><p class="muted">輸入大螢幕上的房號和你的座號</p></div></div>
+    <form id="jf" style="display:flex;flex-direction:column;gap:12px">
+     <input class="in sym" id="jc" inputmode="numeric" maxlength="4" placeholder="房號（4 個數字）" autocomplete="off" required>
+     <input class="in sym" id="js" inputmode="numeric" maxlength="2" placeholder="你的座號" autocomplete="off" required>
+     <p class="err" id="je">${msg}</p><button class="btn">加入</button></form></div>
+   <div class="row"><button class="ghost" id="toHost">老師主持台</button></div>`;
+  $('jf').onsubmit=async ev=>{ev.preventDefault();$('je').textContent='';
+    const code=$('jc').value.trim(),seat=+$('js').value; const old=LS.get('me',null);
+    try{const r=await call('join',{code,seat,token:old&&old.code===code&&old.seat===seat?old.token:undefined});
+      LS.set('me',{code,seat,token:r.token,team:r.team}); play();}catch(e){$('je').textContent=e.message;}};
+  $('toHost').onclick=hostSetup;
+}
+
+/* ================= 學生端 ================= */
+let timers=[], me=null, last='', localEnd=0, sent=null;
+function stopAll(){timers.forEach(clearInterval);timers=[];}
+function play(){
+  stopAll(); me=LS.get('me',null); if(!me) return home(); last=''; sent=null;
+  app.className='wrap narrow play'; app.innerHTML=`${header(`<span class="pill">${pad2(me.seat)} 號</span>`)}<div id="pv"></div><div class="row"><button class="ghost" id="leave">離開</button></div>`;
+  $('leave').onclick=()=>{LS.del('me');home();};
+  const tick=async()=>{try{const s=await call(`state?code=${me.code}&seat=${me.seat}&token=${me.token}`);renderPlay(s);}
+    catch(e){ if(e.status===403||e.status===404){LS.del('me');home(e.status===403?'你被移出房間了，請重新加入。':'這個房間已經結束了。');} }};
+  tick(); timers.push(setInterval(tick,CONFIG.POLL_MS));
+  timers.push(setInterval(()=>{const t=$('ptimer'); if(t&&localEnd){const r=Math.max(0,localEnd-Date.now()); t.textContent=Math.ceil(r/1000); const b=$('pbar'); if(b) b.style.width=(r/(+b.dataset.dur)*100)+'%';}},200));
+}
+function teamBadge(){const t=TEAMS[me.team];return `<div class="row" data-c="${t.c}" style="justify-content:center"><img src="img/${t.img}.webp" style="width:90px;height:90px;object-fit:contain" alt=""><div class="big" style="color:var(--c)">${t.name}</div></div>`;}
+function renderPlay(s){
+  if(sent&&sent.qi===s.qi&&!s.answered&&s.phase==='question'){s.answered=true;s.choice=sent.choice;}
+  const sig=[s.phase,s.qi,s.answered,s.choice].join('|'); if(sig===last){return;} last=sig;
+  const v=$('pv'); if(!v) return; let h='';
+  if(s.phase==='lobby') h=`<div class="card center" style="--c:var(--green)">${teamBadge()}<div class="big">加入成功！</div><p class="muted">看大螢幕，等老師開始</p></div>`;
+  else if(s.phase==='question'){
+    localEnd=Date.now()+s.remain;
+    if(s.answered) h=`<div class="card center" style="--c:var(--cyan)"><img src="img/A5.webp" style="width:140px" alt=""><div class="big">已送出！</div><p class="muted">等時間到看答案</p></div>`;
+    else h=`<div class="row" style="justify-content:space-between"><span class="pill">第 ${s.qi+1} / ${s.total} 題</span><span class="timer" id="ptimer" style="font-size:30px">${Math.ceil(s.remain/1000)}</span></div>
+      <div class="bar"><i id="pbar" data-dur="${s.dur}" style="width:${s.remain/s.dur*100}%"></i></div>
+      <div class="card" style="padding:12px;--c:var(--yellow)"><div class="qtext" style="font-size:clamp(18px,4.6vw,26px)">${s.q.html}</div></div>
+      ${optHTML(s.q,()=>'',()=>'','button')}`;
+  } else {
+    const head = s.qi<0 ? '' : s.answered ? (s.ok?`<img src="img/A4.webp" style="width:150px" alt=""><div class="big good">答對了！ +${s.pts}</div>${s.streak>=2?`<span class="pill">連對 ${s.streak} 題</span>`:''}`
+       :`<img src="img/A7.webp" style="width:150px" alt=""><div class="big badc">答錯了</div>`) : `<img src="img/A7.webp" style="width:150px" alt=""><div class="big badc">來不及作答</div>`;
+    const ans = s.q&&s.answer!=null ? `<p class="muted">正確答案：<span style="color:var(--ink)">${s.q.opts[s.answer]}</span></p>`:'';
+    const top=Math.max(...s.teams);
+    h=`<div class="card center" style="--c:var(--pink)">${s.phase==='end'?'<div class="qtag" style="align-self:center">比賽結束！</div>':''}${head}${ans}
+       <div class="score">${s.score}</div><p class="muted">目前第 ${s.rank} 名（共 ${s.n} 人）</p>
+       <div class="teams" style="width:100%">${TEAMS.map((t,k)=>`<div class="team ${top>0&&s.teams[k]===top?'lead':''}" data-c="${t.c}" style="${k===me.team?'border-width:5px':''}"><div class="tn" style="font-size:14px">${t.name}</div><div class="pts" style="font-size:26px">${s.teams[k]}</div></div>`).join('')}</div></div>`;
+  }
+  v.innerHTML=h;
+  v.querySelectorAll('button.o').forEach(b=>b.onclick=async()=>{
+    const choice=+b.dataset.i; sent={qi:s.qi,choice}; last='';
+    v.innerHTML=`<div class="card center" style="--c:var(--cyan)"><img src="img/A5.webp" style="width:140px" alt=""><div class="big">已送出！</div><p class="muted">等時間到看答案</p></div>`;
+    try{await call('answer',{code:me.code,seat:me.seat,token:me.token,qi:s.qi,choice});}catch(e){}
+  });
+}
+
+/* ================= 老師主持台 ================= */
+let H=null, hs=null, hEnd=0, revealing=false;
+function hostSetup(){
+  stopAll(); const saved=LS.get('host',null);
+  app.className='wrap narrow';
+  app.innerHTML=`${header('<button class="ghost" id="back">← 回學生加入頁</button>')}
+   <div class="card"><div class="label">老師主持台（開在大螢幕的電腦上）</div>
+    <div><div class="label">題數</div><div class="chips" id="cr">${[10,15,20].map(n=>`<button class="chip" data-v="${n}" aria-pressed="${n===CONFIG.DEFAULT_ROUNDS}">${n} 題</button>`).join('')}</div></div>
+    <div><div class="label">每題秒數</div><div class="chips" id="cs">${[10,15,20,30].map(n=>`<button class="chip" data-v="${n}" aria-pressed="${n===CONFIG.DEFAULT_SECONDS}">${n} 秒</button>`).join('')}</div></div>
+    <div><div class="label">設定碼（選填：分隊和加倍得分，不會顯示給學生）</div><input class="in" id="hc" style="font-size:16px" placeholder="貼上設定碼" autocomplete="off" value="${LS.get('cfgcode','')}"></div>
+    <p class="err" id="he"></p><div class="row"><button class="btn" id="mk">開新房間</button>${saved?`<button class="btn alt" id="resume">回到房間 ${saved.code}</button>`:''}</div></div>`;
+  $('back').onclick=()=>home();
+  ['cr','cs'].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest('.chip');if(!b)return;$(id).querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+  const val=id=>+$(id).querySelector('[aria-pressed=true]').dataset.v;
+  $('mk').onclick=async()=>{ $('he').textContent='';
+    const cc=$('hc').value.trim(); let levels='',teams='';
+    if(cc){const m=cc.match(/^([0-3]{4,40})-([0-4]{4,40})$/); if(!m||m[1].length!==m[2].length){$('he').textContent='設定碼格式不對，請整段複製貼上。';return;} levels=m[1];teams=m[2]; LS.set('cfgcode',cc);} else LS.del('cfgcode');
+    try{const total=val('cr'); const r=await call('create',{levels,teams,size:CONFIG.CLASS_SIZE,total});
+      H={code:r.code,key:r.key,qs:buildSet(total),dur:val('cs')*1000}; LS.set('host',H); hostRun();}catch(e){$('he').textContent=e.message;}};
+  if(saved) $('resume').onclick=()=>{H=saved;hostRun();};
+}
+function hostRun(){
+  stopAll(); last=''; revealing=false;
+  app.className='wrap'; app.innerHTML=`${header(`<span class="row"><span class="pill">房號 ${H.code}</span><button class="ghost" id="quit">結束並離開</button></span>`)}<div id="hv" style="display:flex;flex-direction:column;gap:16px"></div>`;
+  $('quit').onclick=()=>{ if($('quit').dataset.arm){ hostDo('end').finally(()=>{LS.del('host');hostSetup();}); } else { $('quit').dataset.arm=1; $('quit').textContent='再按一次確定結束'; setTimeout(()=>{const q=$('quit'); if(q){delete q.dataset.arm;q.textContent='結束並離開';}},4000);} };
+  const tick=async()=>{try{hs=await call(`host?code=${H.code}&key=${H.key}`);renderHost();}catch(e){ if(e.status===404||e.status===403){LS.del('host');hostSetup();} }};
+  tick(); timers.push(setInterval(tick,CONFIG.POLL_MS));
+  timers.push(setInterval(()=>{ if(!hs||hs.phase!=='question') return; const r=Math.max(0,hEnd-Date.now()); const t=$('htimer'); if(t) t.textContent=Math.ceil(r/1000); const b=$('hbar'); if(b) b.style.width=(r/hs.dur*100)+'%';
+    const n=hs.players.length, a=hs.players.filter(p=>p.answered).length;
+    if(!revealing && (r<=0 || (n>0&&a===n))){ revealing=true; hostDo('reveal'); } },200));
+}
+async function hostDo(action,extra={}){ try{ hs=await call('host',{code:H.code,key:H.key,action,...extra}); last=''; renderHost(); }catch(e){} }
+async function nextQuestion(){ const qi=hs.qi+1, q=H.qs[qi]; revealing=false; await hostDo('question',{qi,q:{tag:q.tag,html:q.html,opts:q.opts,cls:q.cls},answer:q.answer,dur:H.dur}); }
+function teamBar(){const sc=[0,0,0,0]; hs.players.forEach(p=>sc[p.team]+=p.score); const top=Math.max(...sc);
+  return `<div class="teams">${TEAMS.map((t,k)=>`<div class="team ${top>0&&sc[k]===top?'lead':''}" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="pts">${sc[k]}</div></div>`).join('')}</div>`;}
+function renderHost(){
+  const v=$('hv'); if(!v||!hs) return; const ps=hs.players, q=hs.qi>=0?H.qs[hs.qi]:null;
+  if(hs.phase==='question'){ hEnd=Date.now()+hs.remain; }
+  const sig=[hs.phase,hs.qi,ps.length,ps.filter(p=>p.answered).length,ps.map(p=>p.seat).join(',')].join('|'); if(sig===last) return; last=sig;
+  let h='';
+  if(hs.phase==='lobby'){
+    h=`<div class="card center" style="--c:var(--pink)"><p class="big" style="margin:0">用平板打開這個網頁，輸入房號和座號</p><p class="muted sym" style="font-size:22px">${location.host}${location.pathname}</p><div class="code">${H.code}</div></div>
+       <div class="card"><div class="label">已加入 ${ps.length} 人（點座號可以移除）</div>
+        <div class="teams">${TEAMS.map((t,k)=>`<div class="team" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="seats">${ps.filter(p=>p.team===k).map(p=>`<button class="seat" data-kick="${p.seat}">${pad2(p.seat)}</button>`).join('')||'<span class="muted">等待加入</span>'}</div></div>`).join('')}</div>
+        <div class="row" style="justify-content:flex-end"><button class="btn" id="go" ${ps.length?'':'disabled'}>開始！（${H.qs.length} 題）</button></div></div>`;
+  } else if(hs.phase==='question'){
+    const a=ps.filter(p=>p.answered).length;
+    h=`<div class="row" style="justify-content:space-between"><span class="qtag">第 ${hs.qi+1} / ${hs.total} 題｜${q.tag}</span><span class="pill" style="font-size:22px">已作答 ${a} / ${ps.length}</span></div>
+       <div class="bar"><i id="hbar" style="width:${hs.remain/hs.dur*100}%"></i></div>
+       <div class="card" style="--c:var(--yellow)"><div class="row" style="flex-wrap:nowrap;justify-content:space-between;align-items:flex-start"><div class="qtext">${q.html}</div><div class="timer" id="htimer">${Math.ceil(hs.remain/1000)}</div></div></div>
+       ${optHTML(q)}
+       <div class="seats">${ps.map(p=>`<span class="seat ${p.answered?'done':''}" data-c="${TEAMS[p.team].c}">${pad2(p.seat)}</span>`).join('')}</div>
+       <div class="row" style="justify-content:flex-end"><button class="ghost" id="rv">提早公布答案</button></div>`;
+  } else if(hs.phase==='reveal'){
+    const cnt=[0,0,0,0]; ps.forEach(p=>{if(p.choice!=null) cnt[p.choice]++;}); const okN=ps.filter(p=>p.ok).length;
+    h=`<div class="row" style="justify-content:space-between"><span class="qtag">第 ${hs.qi+1} / ${hs.total} 題｜答案揭曉</span><span class="pill" style="font-size:22px">答對 ${okN} / ${ps.length}</span></div>
+       <div class="card" style="--c:var(--green)"><div class="qtext">${q.html}</div><p class="muted" style="font-size:clamp(16px,1.8vw,24px);color:var(--ink)">${q.explain}</p></div>
+       ${optHTML(q,i=>`<span class="cnt">${cnt[i]}</span>`,i=>i===q.answer?'right':'dim')}
+       <div class="row" style="justify-content:flex-end"><button class="btn" id="bd">看排行榜</button></div>`;
+  } else {
+    const top=[...ps].sort((a,b)=>b.score-a.score);
+    const end=hs.phase==='end', lastQ=hs.qi>=hs.total-1;
+    h=`<div class="row" style="justify-content:space-between"><span class="qtag">${end?'比賽結束！最後成績':`第 ${hs.qi+1} / ${hs.total} 題結束｜排行榜`}</span></div>
+       ${teamBar()}
+       <div class="card" style="--c:var(--pink)"><div class="label">個人榜前 5 名</div><div class="rank">${top.slice(0,5).map((p,i)=>`<div class="rk" data-c="${TEAMS[p.team].c}"><span class="no">${i+1}</span>${pad2(p.seat)} 號<span class="muted">${TEAMS[p.team].name}</span><b>${p.score}</b></div>`).join('')}</div></div>
+       ${end?`<div class="card"><div class="label">每位同學的分數（給老師加分用）</div><div class="tally">${ps.map(p=>`<span data-c="${TEAMS[p.team].c}">${pad2(p.seat)} 號<b>${p.score}</b></span>`).join('')}</div>
+            <div class="row" style="justify-content:flex-end"><button class="btn" id="again">再開一場</button></div></div>`
+          :`<div class="row" style="justify-content:flex-end">${lastQ?'<button class="btn" id="fin">公布最後成績</button>':'<button class="btn" id="nx">下一題 →</button>'}</div>`}`;
+  }
+  v.innerHTML=h;
+  const on=(id,f)=>{const e=$(id); if(e) e.onclick=f;};
+  on('go',nextQuestion); on('nx',nextQuestion); on('rv',()=>{revealing=true;hostDo('reveal');}); on('bd',()=>hostDo('board')); on('fin',()=>hostDo('end'));
+  on('again',()=>{LS.del('host');hostSetup();});
+  v.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>{ if(b.dataset.arm) hostDo('kick',{seat:+b.dataset.kick}); else { b.dataset.arm=1; b.textContent='移除?'; setTimeout(()=>{ if(b.isConnected){delete b.dataset.arm; b.textContent=pad2(+b.dataset.kick);} },3000);} });
+}
+/* ---------- 啟動 ---------- */
+if(location.hash==='#host') hostSetup(); else if(LS.get('me',null)) play(); else home();
+</script></body></html>
