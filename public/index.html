@@ -58,6 +58,10 @@ h1{margin:0;font-size:clamp(22px,4vw,30px);font-weight:900}h1 em{font-style:norm
 .lobbyname{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
 .seat.done{background:var(--c);color:#fff}
+.pick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.pick button{border:2.5px solid var(--sh);background:var(--t);border-radius:16px;padding:8px;box-shadow:3px 3px 0 var(--c);display:flex;align-items:center;gap:8px;font:inherit;font-weight:900;font-size:18px;color:var(--ink);cursor:pointer}
+.pick button img{width:46px;height:46px;object-fit:contain}
+.pick button.on{background:var(--c);color:#fff;transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--sh)}
 .teams{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .team{border:2.5px solid var(--sh);background:var(--t);border-radius:18px;padding:10px 14px;box-shadow:4px 4px 0 var(--c);display:flex;flex-direction:column;gap:4px;min-width:0}
 .team .tn{font-weight:900;display:flex;align-items:center;gap:8px;font-size:clamp(15px,1.7vw,22px)}.team img{width:52px;height:52px;object-fit:contain}
@@ -186,6 +190,10 @@ const SND=(()=>{
   return {music,fx,setMute,get muted(){return muted},preload(){[...MUSIC,'join','tick','timeup','reveal'].forEach(get);}};
 })();
 
+/* ================= 選隊按鈕 ================= */
+const pickHTML=sel=>`<div class="pick">${TEAMS.map((t,k)=>`<button type="button" data-t="${k}" data-c="${t.c}" class="${k===sel?'on':''}"><img src="img/${t.img}.webp" alt="">${t.name}</button>`).join('')}</div>`;
+function bindPick(root,onPick){root.querySelectorAll('.pick button').forEach(b=>b.onclick=()=>{root.querySelectorAll('.pick button').forEach(x=>x.classList.toggle('on',x===b)); if(onPick) onPick(+b.dataset.t);});}
+
 /* ================= 首頁 ================= */
 function home(msg=''){
   stopAll();
@@ -196,13 +204,16 @@ function home(msg=''){
      <input class="in sym" id="jc" inputmode="numeric" maxlength="4" placeholder="房號（4 個數字）" autocomplete="off" required>
      <input class="in sym" id="js" inputmode="numeric" maxlength="2" placeholder="你的座號" autocomplete="off" required>
      <input class="in" id="jn" maxlength="8" placeholder="你的名字（最多 8 個字）" autocomplete="off" required>
+     <div class="label">選你的隊伍</div>${pickHTML(-1)}
      <p class="err" id="je">${msg}</p><button class="btn">加入</button></form></div>
    <div class="row"><button class="ghost" id="toHost">老師主持台</button></div>`;
   $('jf').onsubmit=async ev=>{ev.preventDefault();$('je').textContent='';
     const code=$('jc').value.trim(),seat=+$('js').value,name=$('jn').value.trim(); const old=LS.get('me',null);
-    try{const r=await call('join',{code,seat,name,token:old&&old.code===code&&old.seat===seat?old.token:undefined});
+    const team=+(document.querySelector('#jf .pick .on')?.dataset.t ?? -1); if(team<0){$('je').textContent='請先選一個隊伍';return;}
+    try{const r=await call('join',{code,seat,name,team,token:old&&old.code===code&&old.seat===seat?old.token:undefined});
       LS.set('myname',name); LS.set('me',{code,seat,name:r.name,token:r.token,team:r.team}); play();}catch(e){$('je').textContent=e.message;}};
   $('jn').value=LS.get('myname','');
+  bindPick($('jf'));
   $('toHost').onclick=hostSetup;
   const qr=new URLSearchParams(location.search).get('room');
   if(qr && /^\d{4}$/.test(qr)){ $('jc').value=qr; $('js').focus(); }
@@ -224,8 +235,10 @@ function teamBadge(){const t=TEAMS[me.team];return `<div class="row" data-c="${t
 function renderPlay(s){
   if(sent&&sent.qi===s.qi&&!s.answered&&s.phase==='question'){s.answered=true;s.choice=sent.choice;}
   const sig=[s.phase,s.qi,s.answered,s.choice].join('|'); if(sig===last){return;} last=sig;
+  if(s.team!=null && s.team!==me.team){ me.team=s.team; LS.set('me',me); }
   const v=$('pv'); if(!v) return; let h='';
-  if(s.phase==='lobby') h=`<div class="card center" style="--c:var(--green)">${teamBadge()}<div class="big">加入成功！</div><p class="muted">看大螢幕，等老師開始</p></div>`;
+  if(s.phase==='lobby') h=`<div class="card center" style="--c:var(--green)">${teamBadge()}<div class="big">加入成功！</div><p class="muted">看大螢幕，等老師開始</p>
+    <div class="label" style="margin-top:8px">想換隊？開始前都可以換</div>${pickHTML(me.team)}</div>`;
   else if(s.phase==='question'){
     localEnd=Date.now()+s.remain;
     if(s.answered) h=`<div class="card center" style="--c:var(--cyan)"><img src="img/A5.webp" style="width:140px" alt=""><div class="big">已送出！</div><p class="muted">等時間到看答案</p></div>`;
@@ -244,6 +257,7 @@ function renderPlay(s){
   }
   if(CONFIG.STUDENT_SFX && s.phase==='reveal' && s.qi>=0) SND.fx(s.answered&&s.ok?'correct':'wrong');
   v.innerHTML=h;
+  if(s.phase==='lobby') bindPick(v,async t=>{ try{ const r=await call('join',{code:me.code,seat:me.seat,name:me.name,team:t,token:me.token}); me.team=r.team; LS.set('me',me); last=''; }catch(e){} });
   v.querySelectorAll('button.o').forEach(b=>b.onclick=async()=>{
     const choice=+b.dataset.i; sent={qi:s.qi,choice}; last=''; if(CONFIG.STUDENT_SFX) SND.fx('tap');
     v.innerHTML=`<div class="card center" style="--c:var(--cyan)"><img src="img/A5.webp" style="width:140px" alt=""><div class="big">已送出！</div><p class="muted">等時間到看答案</p></div>`;
@@ -260,7 +274,7 @@ function hostSetup(){
    <div class="card"><div class="label">老師主持台（開在大螢幕的電腦上）</div>
     <div><div class="label">題數</div><div class="chips" id="cr">${[10,15,20].map(n=>`<button class="chip" data-v="${n}" aria-pressed="${n===CONFIG.DEFAULT_ROUNDS}">${n} 題</button>`).join('')}</div></div>
     <div><div class="label">每題秒數</div><div class="chips" id="cs">${[10,15,20,30].map(n=>`<button class="chip" data-v="${n}" aria-pressed="${n===CONFIG.DEFAULT_SECONDS}">${n} 秒</button>`).join('')}</div></div>
-    <div><div class="label">設定碼（選填：分隊和加倍得分，不會顯示給學生）</div><input class="in" id="hc" style="font-size:16px" placeholder="貼上設定碼" autocomplete="off" value="${LS.get('cfgcode','')}"></div>
+    <div><div class="label">設定碼（選填：加倍得分和座號名單，不會顯示給學生；隊伍由學生自己選）</div><input class="in" id="hc" style="font-size:16px" placeholder="貼上設定碼" autocomplete="off" value="${LS.get('cfgcode','')}"></div>
     <p class="err" id="he"></p><div class="row"><button class="btn" id="mk">開新房間</button>${saved?`<button class="btn alt" id="resume">回到房間 ${saved.code}</button>`:''}</div></div>`;
   $('back').onclick=()=>home();
   ['cr','cs'].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest('.chip');if(!b)return;$(id).querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));});
@@ -307,7 +321,7 @@ function renderHost(){
   let h='';
   if(hs.phase==='lobby'){
     const joinURL=`${location.origin}${location.pathname}?room=${H.code}`;
-    h=`<div class="card center" style="--c:var(--pink)"><p class="big" style="margin:0">用平板掃 QR Code，輸入座號和名字就能加入</p>
+    h=`<div class="card center" style="--c:var(--pink)"><p class="big" style="margin:0">用平板掃 QR Code，輸入座號、名字、選隊伍就能加入</p>
        <div class="row" style="justify-content:center;gap:clamp(20px,4vw,60px)"><div class="qrbox">${qrSVG(joinURL)}</div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><p class="muted" style="font-size:20px">或打開網址輸入房號</p><p class="muted sym" style="font-size:22px;color:var(--ink)">${location.host}</p><div class="code">${H.code}</div></div></div></div>
        <div class="card"><div class="label">已加入 ${ps.length} 人（點座號可以移除）</div>

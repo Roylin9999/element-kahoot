@@ -43,18 +43,21 @@ async function api(req, env, url) {
     const cfg = JSON.parse(room.cfg), seat = Math.floor(+body.seat);
     const name = [...String(body.name || '').replace(/[\u0000-\u001f<>]/g, '').trim()].slice(0, 8).join('');
     if (!name) return J({ error: '請輸入你的名字' }, 400);
+    const pick = Math.floor(+body.team);  // 學生自己選隊（0～3）
+    if (!(pick >= 0 && pick <= 3)) return J({ error: '請選一個隊伍' }, 400);
     const max = cfg.levels.length || cfg.size;
     if (!(seat >= 1 && seat <= max)) return J({ error: `座號要在 1 到 ${max} 之間` }, 400);
     if (cfg.levels.length && !cfg.levels[seat - 1]) return J({ error: '這個座號不在名單裡，請確認座號' }, 400);
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, seat).first();
     if (p) {
       if (p.token === body.token) {
-        await db.prepare('UPDATE players SET name=? WHERE code=? AND seat=?').bind(name, room.code, seat).run();
-        return J({ token: p.token, team: p.team, seat, name });
+        const team = room.phase === 'lobby' ? pick : p.team;  // 比賽開始後就不能換隊
+        await db.prepare('UPDATE players SET name=?, team=? WHERE code=? AND seat=?').bind(name, team, room.code, seat).run();
+        return J({ token: p.token, team, seat, name });
       }
       return J({ error: '這個座號已經有人加入了。如果是你本人換了平板，請老師在主持台把這個座號移除後再加入。' }, 409);
     }
-    const team = cfg.teams[seat - 1] ? cfg.teams[seat - 1] - 1 : (seat - 1) % 4, token = rid(10);
+    const team = pick, token = rid(10);
     await db.prepare('INSERT INTO players(code,seat,token,team,name) VALUES(?,?,?,?,?)').bind(room.code, seat, token, team, name).run();
     return J({ token, team, seat, name });
   }
