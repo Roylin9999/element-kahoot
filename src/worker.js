@@ -75,8 +75,8 @@ async function api(req, env, url) {
       const r = await db.prepare('SELECT COUNT(*) AS c FROM players WHERE code=? AND score>?').bind(room.code, p.score).first();
       const n = await db.prepare('SELECT COUNT(*) AS c FROM players WHERE code=?').bind(room.code).first();
       out.rank = r.c + 1; out.n = n.c;
-      const ts = await db.prepare('SELECT team, SUM(score) AS s FROM players WHERE code=? GROUP BY team').bind(room.code).all();
-      out.teams = [0, 0, 0, 0]; ts.results.forEach(t => out.teams[t.team] = t.s);
+      const ts = await db.prepare('SELECT team, ROUND(AVG(score)) AS s FROM players WHERE code=? GROUP BY team').bind(room.code).all();
+      out.teams = [0, 0, 0, 0]; ts.results.forEach(t => out.teams[t.team] = Math.round(t.s));  // 隊伍分數 = 隊員平均（各隊人數不同）
     }
     return J(out);
   }

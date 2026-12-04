@@ -240,7 +240,7 @@ function renderPlay(s){
     const top=Math.max(...s.teams);
     h=`<div class="card center" style="--c:var(--pink)">${s.phase==='end'?'<div class="qtag" style="align-self:center">比賽結束！</div>':''}${head}${ans}
        <div class="score">${s.score}</div><p class="muted">目前第 ${s.rank} 名（共 ${s.n} 人）</p>
-       <div class="teams" style="width:100%">${TEAMS.map((t,k)=>`<div class="team ${top>0&&s.teams[k]===top?'lead':''}" data-c="${t.c}" style="${k===me.team?'border-width:5px':''}"><div class="tn" style="font-size:14px">${t.name}</div><div class="pts" style="font-size:26px">${s.teams[k]}</div></div>`).join('')}</div></div>`;
+       <div class="teams" style="width:100%">${TEAMS.map((t,k)=>`<div class="team ${top>0&&s.teams[k]===top?'lead':''}" data-c="${t.c}" style="${k===me.team?'border-width:5px':''}"><div class="tn" style="font-size:14px">${t.name}</div><div class="pts" style="font-size:26px">${s.teams[k]}</div><div class="muted" style="font-size:11px">平均</div></div>`).join('')}</div></div>`;
   }
   if(CONFIG.STUDENT_SFX && s.phase==='reveal' && s.qi>=0) SND.fx(s.answered&&s.ok?'correct':'wrong');
   v.innerHTML=h;
@@ -286,8 +286,9 @@ function hostRun(){
 }
 async function hostDo(action,extra={}){ try{ hs=await call('host',{code:H.code,key:H.key,action,...extra}); last=''; renderHost(); }catch(e){} }
 async function nextQuestion(){ const qi=hs.qi+1, q=H.qs[qi]; revealing=false; await hostDo('question',{qi,q:{tag:q.tag,html:q.html,opts:q.opts,cls:q.cls},answer:q.answer,dur:H.dur}); }
-function teamBar(){const sc=[0,0,0,0]; hs.players.forEach(p=>sc[p.team]+=p.score); const top=Math.max(...sc);
-  return `<div class="teams">${TEAMS.map((t,k)=>`<div class="team ${top>0&&sc[k]===top?'lead':''}" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="pts">${sc[k]}</div></div>`).join('')}</div>`;}
+// 隊伍分數 = 隊員平均分（各隊人數不同，用平均才公平）
+function teamBar(){const sum=[0,0,0,0],n=[0,0,0,0]; hs.players.forEach(p=>{sum[p.team]+=p.score;n[p.team]++;}); const sc=sum.map((x,k)=>n[k]?Math.round(x/n[k]):0); const top=Math.max(...sc);
+  return `<div class="label">隊伍分數＝隊員平均分</div><div class="teams">${TEAMS.map((t,k)=>`<div class="team ${top>0&&sc[k]===top?'lead':''}" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="pts">${sc[k]}</div><div class="muted" style="font-size:14px">${n[k]} 人・總分 ${sum[k]}</div></div>`).join('')}</div>`;}
 const seen=new Set();
 function renderHost(){
   const v=$('hv'); if(!v||!hs) return; const ps=hs.players, q=hs.qi>=0?H.qs[hs.qi]:null;
