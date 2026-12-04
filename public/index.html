@@ -61,6 +61,7 @@ h1{margin:0;font-size:clamp(22px,4vw,30px);font-weight:900}h1 em{font-style:norm
 .pick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .pick button{border:2.5px solid var(--sh);background:var(--t);border-radius:16px;padding:8px;box-shadow:3px 3px 0 var(--c);display:flex;align-items:center;gap:8px;font:inherit;font-weight:900;font-size:18px;color:var(--ink);cursor:pointer}
 .pick button img{width:46px;height:46px;object-fit:contain}
+.pick button:disabled{opacity:.3;filter:grayscale(1);cursor:not-allowed}
 .pick button.on{background:var(--c);color:#fff;transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--sh)}
 .teams{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .team{border:2.5px solid var(--sh);background:var(--t);border-radius:18px;padding:10px 14px;box-shadow:4px 4px 0 var(--c);display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -279,7 +280,8 @@ const SND=(()=>{
 })();
 
 /* ================= 選隊按鈕 ================= */
-const pickHTML=sel=>`<div class="pick">${TEAMS.map((t,k)=>`<button type="button" data-t="${k}" data-c="${t.c}" class="${k===sel?'on':''}"><img src="img/${t.img}.webp" alt="">${t.name}</button>`).join('')}</div>`;
+// ok：哪幾隊現在可以選（各隊人數要平均，人多的隊暫時不能選）
+const pickHTML=(sel,ok=[1,1,1,1])=>`<div class="pick">${TEAMS.map((t,k)=>`<button type="button" data-t="${k}" data-c="${t.c}" class="${k===sel?'on':''}" ${ok[k]?'':'disabled'}><img src="img/${t.img}.webp" alt="">${t.name}</button>`).join('')}</div>`;
 function bindPick(root,onPick){root.querySelectorAll('.pick button').forEach(b=>b.onclick=()=>{root.querySelectorAll('.pick button').forEach(x=>x.classList.toggle('on',x===b)); if(onPick) onPick(+b.dataset.t);});}
 
 /* ================= 首頁 ================= */
@@ -292,7 +294,7 @@ function home(msg=''){
      <input class="in sym" id="jc" inputmode="numeric" maxlength="4" placeholder="房號（4 個數字）" autocomplete="off" required>
      <input class="in sym" id="js" inputmode="numeric" maxlength="2" placeholder="你的座號" autocomplete="off" required>
      <input class="in" id="jn" maxlength="8" placeholder="你的名字（最多 8 個字）" autocomplete="off" required>
-     <div class="label">選你的隊伍</div>${pickHTML(-1)}
+     <div class="label">選你的隊伍 <span class="muted" id="jh" style="font-size:13px">（輸入房號後會顯示可以選的隊）</span></div>${pickHTML(-1)}
      <p class="err" id="je">${msg}</p><button class="btn">加入</button></form></div>
    <div class="row"><button class="ghost" id="toHost">老師主持台</button></div>`;
   $('jf').onsubmit=async ev=>{ev.preventDefault();$('je').textContent='';
@@ -302,6 +304,12 @@ function home(msg=''){
       LS.set('myname',name); LS.set('me',{code,seat,name:r.name,token:r.token,team:r.team}); play();}catch(e){$('je').textContent=e.message;}};
   $('jn').value=LS.get('myname','');
   bindPick($('jf'));
+  // 每 1.5 秒問一次哪幾隊可以選
+  const pollTeams=async()=>{ const code=$('jc')?.value.trim(); if(!/^\d{4}$/.test(code)) return;
+    try{ const r=await call(`teams?code=${code}&seat=${+$('js').value||-1}`); const bs=[...document.querySelectorAll('#jf .pick button')];
+      bs.forEach((b,k)=>{ b.disabled=!r.ok[k]; if(!r.ok[k]) b.classList.remove('on'); });
+      $('jh').textContent=`（目前人數 ${r.counts.join('／')}，各隊要平均，灰色的隊暫時不能選）`; }catch(e){} };
+  $('jc').addEventListener('input',pollTeams); timers.push(setInterval(pollTeams,1500)); pollTeams();
   $('toHost').onclick=hostSetup;
   const qr=new URLSearchParams(location.search).get('room');
   if(qr && /^\d{4}$/.test(qr)){ $('jc').value=qr; $('js').focus(); }
@@ -335,12 +343,12 @@ function renderPlay(s){
   if(sent&&sent.qi===s.qi&&!s.answered&&s.phase==='question'){s.answered=true;s.choice=sent.choice;}
   if(s.phase==='question'){ if(s.cut) cutLocal={qi:s.qi,cut:s.cut}; if(s.dbl) dblLocal=s.qi; }
   const frozen=s.phase==='question'&&!s.answered&&s.frozen>300;
-  const sig=[s.phase,s.qi,s.answered,s.choice,frozen,(s.items||[]).join(),aiming].join('|'); if(sig===last){return;} last=sig;
+  const sig=[s.phase,s.qi,s.answered,s.choice,frozen,(s.items||[]).join(),aiming,(s.pickOk||[]).join()].join('|'); if(sig===last){return;} last=sig;
   if(frozen) frzEnd=Date.now()+s.frozen;
   if(s.team!=null && s.team!==me.team){ me.team=s.team; LS.set('me',me); }
   const v=$('pv'); if(!v) return; let h='';
   if(s.phase==='lobby') h=`<div class="card center" style="--c:var(--green)">${teamBadge()}<div class="big">加入成功！</div><p class="muted">看大螢幕，等老師開始</p>
-    <div class="label" style="margin-top:8px">想換隊？開始前都可以換</div>${pickHTML(me.team)}</div>`;
+    <div class="label" style="margin-top:8px">想換隊？開始前都可以換</div>${pickHTML(me.team,s.pickOk||[1,1,1,1])}<p class="muted" style="font-size:12px">各隊人數要平均，灰色的隊暫時不能選</p></div>`;
   else if(s.phase==='question'){
     localEnd=Date.now()+s.remain;
     if(s.answered) h=`<div class="card center" style="--c:var(--cyan)"><img src="img/A5.webp" style="width:140px" alt=""><div class="big">已送出！</div><p class="muted">等時間到看答案</p></div>`;
@@ -445,7 +453,7 @@ function renderHost(){
   }
   if(hs.phase==='lobby' && ps.length>prevN) SND.fx('join'); prevN=ps.length;
   if(hs.phase==='question' && hs.ev.length>prevEv) SND.fx('join'); prevEv=hs.phase==='question'?hs.ev.length:0;
-  const sig=[hs.phase,hs.qi,ps.length,ps.filter(p=>p.answered).length,ps.map(p=>p.seat+p.name).join(','),hs.ev.length,hs.frozen.map(f=>f>300).join()].join('|'); if(sig===last) return; last=sig;
+  const sig=[hs.phase,hs.qi,ps.length,ps.filter(p=>p.answered).length,ps.map(p=>p.seat+p.name+p.team).join(','),hs.ev.length,hs.frozen.map(f=>f>300).join()].join('|'); if(sig===last) return; last=sig;
   let h='';
   if(hs.phase==='lobby'){
     const joinURL=`${location.origin}${location.pathname}?room=${H.code}`;
@@ -457,8 +465,8 @@ function renderHost(){
         <div>🎉 <b>全隊答對</b>：同一隊全部答對，整隊加 ${hs.rules.FULL_PTS} 分</div>
         <div>🎁 <b>道具卡</b>：連對 ${hs.rules.ITEM_EVERY} 題拿一張 —— ✂️ 刪去、⚡ 雙倍、❄️ 冰凍、🛡️ 惰性氣體、💥 鈉遇水、🤝 救援、🪞 反射</div>
         <div>⭐ 隊伍分數看<b>平均</b>，人少的隊不吃虧</div></div></div>
-       <div class="card"><div class="label">已加入 ${ps.length} 人（每隊最多 ${hs.rules.TEAM_MAX} 人，點座號可以移除）</div>
-        <div class="teams">${TEAMS.map((t,k)=>`<div class="team" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}<span class="muted" style="margin-left:auto">${ps.filter(p=>p.team===k).length}/${hs.rules.TEAM_MAX}</span></div><div class="seats">${ps.filter(p=>p.team===k).map(p=>`<button class="seat ${seen.has(p.seat+p.name)?'':'lobbyname'}" data-kick="${p.seat}">${who(p)}</button>`).join('')||'<span class="muted">等待加入</span>'}</div></div>`).join('')}</div>
+       <div class="card"><div class="label">已加入 ${ps.length} 人（各隊人數最多差 ${hs.rules.TEAM_GAP} 人，點座號可以移除）</div>
+        <div class="teams">${TEAMS.map((t,k)=>`<div class="team" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}<span class="muted" style="margin-left:auto">${ps.filter(p=>p.team===k).length} 人</span></div><div class="seats">${ps.filter(p=>p.team===k).map(p=>`<button class="seat ${seen.has(p.seat+p.name)?'':'lobbyname'}" data-kick="${p.seat}">${who(p)}</button>`).join('')||'<span class="muted">等待加入</span>'}</div></div>`).join('')}</div>
         <div class="row" style="justify-content:flex-end"><button class="btn" id="go" ${ps.length?'':'disabled'}>開始！（${H.qs.length} 題）</button></div></div>`;
   } else if(hs.phase==='question'){
     const a=ps.filter(p=>p.answered).length;

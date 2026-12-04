@@ -7,7 +7,7 @@ const RULES = {
   ITEM_EVERY: 3,   // 連對幾題得到一張道具卡
   ITEM_MAX: 2,     // 每人最多同時拿幾張
   ICE_MS: 3000,    // 冰凍卡讓對手隊伍幾毫秒不能作答
-  TEAM_MAX: 5,     // 每隊最多幾個人
+  TEAM_GAP: 1,     // 各隊人數最多只能差幾人（1 = 要輪流補人少的隊）
   HARD_MULT: 1.5,  // 🔥 難題的得分倍數
 };
 // 元素在週期表上的位置 [週期(列), 族(欄)]，用來畫地圖和判斷相鄰
@@ -44,6 +44,13 @@ async function init(db) {
 const pairs = s => (String(s || '').replace(/\D/g, '').match(/\d\d/g) || []).map(x => Math.min(50, +x));
 // 刪去卡：固定刪掉兩個錯的選項（同一人同一題結果固定）
 const cutOf = (answer, seat, qi) => { const w = [0, 1, 2, 3].filter(i => i !== answer); w.splice((seat + qi) % 3, 1); return w; };
+const TEAM_NAMES = ['金字旁隊', '气字頭隊', '石字旁隊', '有水隊'];
+// 各隊人數（可排除某個座號）；加入 t 隊後最多只能比最少的隊多 TEAM_GAP 人
+async function teamCounts(db, code, exceptSeat = -1) {
+  const r = (await db.prepare('SELECT team, COUNT(*) AS c FROM players WHERE code=? AND seat<>? GROUP BY team').bind(code, exceptSeat).all()).results;
+  const c = [0, 0, 0, 0]; r.forEach(x => { if (x.team >= 0 && x.team < 4) c[x.team] = x.c; }); return c;
+}
+const canPick = (cnt, t) => cnt[t] + 1 - Math.min(...cnt) <= RULES.TEAM_GAP;
 const adj = (a, b) => { const p = POS[a], q = POS[b]; return p && q && Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) === 1; };
 
 // 隊伍分數 = 隊員平均分 + 地盤 + 加成
@@ -94,21 +101,29 @@ async function api(req, env, url) {
     if (!(seat >= 1 && seat <= max)) return J({ error: `座號要在 1 到 ${max} 之間` }, 400);
     if (cfg.levels.length && !cfg.levels[seat - 1]) return J({ error: '這個座號不在名單裡，請確認座號' }, 400);
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, seat).first();
-    const full = async t => (await db.prepare('SELECT COUNT(*) AS c FROM players WHERE code=? AND team=? AND seat<>?').bind(room.code, t, seat).first()).c >= RULES.TEAM_MAX;
-    const fullMsg = `${['金字旁隊', '气字頭隊', '石字旁隊', '有水隊'][pick]}已經滿 ${RULES.TEAM_MAX} 人了，請選別隊`;
+    const cnt = await teamCounts(db, room.code, seat);  // 不算自己
+    const full = t => !canPick(cnt, t);
+    const fullMsg = `各隊人數要平均，現在請選：${[0, 1, 2, 3].filter(t => canPick(cnt, t)).map(t => TEAM_NAMES[t]).join('、')}`;
     if (p) {
       if (p.token === body.token) {
         const team = room.phase === 'lobby' ? pick : p.team;  // 比賽開始後就不能換隊
-        if (team !== p.team && await full(team)) return J({ error: fullMsg }, 409);
+        if (team !== p.team && full(team)) return J({ error: fullMsg }, 409);
         await db.prepare('UPDATE players SET name=?, team=? WHERE code=? AND seat=?').bind(name, team, room.code, seat).run();
         return J({ token: p.token, team, seat, name });
       }
       return J({ error: '這個座號已經有人加入了。如果是你本人換了平板，請老師在主持台把這個座號移除後再加入。' }, 409);
     }
-    if (await full(pick)) return J({ error: fullMsg }, 409);
+    if (full(pick)) return J({ error: fullMsg }, 409);
     const team = pick, token = rid(10);
     await db.prepare('INSERT INTO players(code,seat,token,team,name,items) VALUES(?,?,?,?,?,?)').bind(room.code, seat, token, team, name, '[]').run();
     return J({ token, team, seat, name });
+  }
+
+  // 加入頁面用：各隊人數和現在可以選的隊
+  if (path === 'teams' && req.method === 'GET') {
+    const room = await getRoom(url.searchParams.get('code')); if (!room) return J({ error: '找不到這個房號' }, 404);
+    const seat = +url.searchParams.get('seat') || -1, cnt = await teamCounts(db, room.code, seat);
+    return J({ counts: cnt, ok: [0, 1, 2, 3].map(t => canPick(cnt, t)), lobby: room.phase === 'lobby' });
   }
 
   if (path === 'state' && req.method === 'GET') {
@@ -117,7 +132,8 @@ async function api(req, env, url) {
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, seat).first();
     if (!p || p.token !== url.searchParams.get('token')) return J({ error: 'kicked' }, 403);
     const answered = p.aq === room.qi && room.qi >= 0;
-    const out = { phase: room.phase, qi: room.qi, total: room.total, team: p.team, answered, choice: answered ? p.choice : null, items: jp(p.items, []), rules: RULES };
+    const out = { phase: room.phase, qi: room.qi, total: room.total, team: p.team,
+      pickOk: room.phase === 'lobby' ? (c => [0, 1, 2, 3].map(t => t === p.team || canPick(c, t)))(await teamCounts(db, room.code, p.seat)) : null, answered, choice: answered ? p.choice : null, items: jp(p.items, []), rules: RULES };
     if (room.phase === 'question') {
       out.q = JSON.parse(room.q); out.remain = Math.max(0, room.qstart + room.dur - now); out.dur = room.dur;
       out.score = p.score - (answered ? p.pts : 0);
