@@ -23,7 +23,8 @@ const POS = {
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const rid = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 const jp = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
-const ITEMS = ['cut', 'dbl', 'ice'];
+// 道具卡：cut 刪去、dbl 雙倍、ice 冰凍、shield 惰性氣體、boom 鈉遇水、save 救援、mirror 反射
+const ITEMS = ['cut', 'dbl', 'ice', 'shield', 'boom', 'save', 'mirror'];
 let ready = false;
 async function init(db) {
   if (ready) return;
@@ -34,7 +35,7 @@ async function init(db) {
   const add = [
     'players ADD COLUMN name TEXT', 'players ADD COLUMN items TEXT', 'players ADD COLUMN dbl INTEGER DEFAULT -1', 'players ADD COLUMN cut INTEGER DEFAULT -1',
     'players ADD COLUMN gq INTEGER DEFAULT -1', 'players ADD COLUMN gi TEXT',
-    'rooms ADD COLUMN el TEXT', 'rooms ADD COLUMN land TEXT', 'rooms ADD COLUMN tb TEXT', 'rooms ADD COLUMN frz TEXT', 'rooms ADD COLUMN ev TEXT', 'rooms ADD COLUMN cap TEXT', 'rooms ADD COLUMN rq INTEGER DEFAULT -1',
+    'rooms ADD COLUMN el TEXT', 'rooms ADD COLUMN land TEXT', 'rooms ADD COLUMN tb TEXT', 'rooms ADD COLUMN frz TEXT', 'rooms ADD COLUMN ev TEXT', 'rooms ADD COLUMN cap TEXT', 'rooms ADD COLUMN rq INTEGER DEFAULT -1', 'rooms ADD COLUMN shield TEXT', 'rooms ADD COLUMN mir TEXT',
   ];
   for (const a of add) { try { await db.prepare('ALTER TABLE ' + a).run(); } catch (e) { /* 已經有這欄 */ } }
   ready = true;
@@ -123,6 +124,7 @@ async function api(req, env, url) {
       out.frozen = frzLeft(room)[p.team];
       out.dbl = p.dbl === room.qi; out.cut = p.cut === room.qi ? cutOf(room.answer, p.seat, room.qi) : null;
       out.teamsLeft = [0, 1, 2, 3].filter(k => k !== p.team);
+      out.land = jp(room.land, {}); out.shield = jp(room.shield, {});
     } else {
       out.score = p.score;
       if (room.qi >= 0) {
@@ -166,25 +168,42 @@ async function api(req, env, url) {
     const items = jp(p.items, []), it = body.item, i = items.indexOf(it);
     if (i < 0) return J({ error: '你沒有這張卡' }, 400);
     if ((it === 'cut' && p.cut === room.qi) || (it === 'dbl' && p.dbl === room.qi)) return J({ error: '這題已經用過了' }, 409);
-    const ev = jp(room.ev, []);
+    const ev = jp(room.ev, []), e0 = { qi: room.qi, item: it, seat: p.seat, name: p.name, team: p.team };
+    const land = jp(room.land, {}), shield = jp(room.shield, {}), mir = jp(room.mir, [-1, -1, -1, -1]);
+    const ups = [];  // 要寫回 rooms 的欄位
     if (it === 'ice') {
       const t = Math.floor(+body.target);
       if (!(t >= 0 && t <= 3) || t === p.team) return J({ error: '請選別的隊伍' }, 400);
       const frz = jp(room.frz, [0, 0, 0, 0]);
       if (frz[t] > now) return J({ error: '那一隊已經被冰凍了' }, 409);
-      frz[t] = now + RULES.ICE_MS;
-      await db.prepare('UPDATE rooms SET frz=? WHERE code=?').bind(JSON.stringify(frz), room.code).run();
-      ev.push({ qi: room.qi, item: 'ice', seat: p.seat, name: p.name, team: p.team, target: t });
-    } else {
-      ev.push({ qi: room.qi, item: it, seat: p.seat, name: p.name, team: p.team });
+      let hit = t;
+      if (mir[t] === room.qi) { hit = p.team; mir[t] = -1; e0.reflected = true; ups.push(['mir', mir]); }  // 反射卡：冰凍彈回去
+      frz[hit] = now + RULES.ICE_MS; ups.push(['frz', frz]); e0.target = t;
+    } else if (it === 'shield') {
+      const sy = String(body.target || '');
+      if (land[sy] !== p.team) return J({ error: '只能保護自己隊的格子' }, 400);
+      if (shield[sy]) return J({ error: '這格已經有保護了' }, 409);
+      shield[sy] = 1; ups.push(['shield', shield]); e0.cell = sy;
+    } else if (it === 'boom') {
+      const sy = String(body.target || ''), owner = land[sy];
+      if (owner == null || owner === p.team) return J({ error: '請選別隊的格子' }, 400);
+      if (shield[sy]) return J({ error: '這格有惰性氣體保護，炸不掉' }, 409);
+      e0.cell = sy; e0.target = owner;
+      if (mir[owner] === room.qi) { mir[owner] = -1; e0.blocked = true; ups.push(['mir', mir]); }  // 反射卡擋下
+      else { delete land[sy]; ups.push(['land', land]); }
+    } else if (it === 'mirror') {
+      if (mir[p.team] === room.qi) return J({ error: '你們隊這題已經有反射了' }, 409);
+      mir[p.team] = room.qi; ups.push(['mir', mir]);
     }
+    ev.push(e0);
     items.splice(i, 1);
     await db.batch([
       db.prepare(`UPDATE players SET items=?${it === 'cut' ? ', cut=?' : it === 'dbl' ? ', dbl=?' : ''} WHERE code=? AND seat=?`)
-        .bind(...(it === 'ice' ? [JSON.stringify(items)] : [JSON.stringify(items), room.qi]), room.code, p.seat),
+        .bind(...(it !== 'cut' && it !== 'dbl' ? [JSON.stringify(items)] : [JSON.stringify(items), room.qi]), room.code, p.seat),
       db.prepare('UPDATE rooms SET ev=? WHERE code=?').bind(JSON.stringify(ev.slice(-30)), room.code),
+      ...ups.map(([k, v]) => db.prepare(`UPDATE rooms SET ${k}=? WHERE code=?`).bind(JSON.stringify(v), room.code)),
     ]);
-    return J({ ok: true, cut: it === 'cut' ? cutOf(room.answer, p.seat, room.qi) : null });
+    return J({ ok: true, cut: it === 'cut' ? cutOf(room.answer, p.seat, room.qi) : null, ev: e0 });
   }
 
   if (path === 'host') {
@@ -211,7 +230,7 @@ async function api(req, env, url) {
     const showAns = r2.phase !== 'question';
     return J({
       phase: r2.phase, qi: r2.qi, total: r2.total, remain: r2.phase === 'question' ? Math.max(0, r2.qstart + r2.dur - now) : 0, dur: r2.dur,
-      rules: RULES, pos: POS, land: jp(r2.land, {}), teams: teamTotals(r2, ps), frozen: frzLeft(r2), ev: jp(r2.ev, []).filter(e => e.qi === r2.qi), cap: jp(r2.cap, null),
+      rules: RULES, pos: POS, land: jp(r2.land, {}), shield: jp(r2.shield, {}), teams: teamTotals(r2, ps), frozen: frzLeft(r2), ev: jp(r2.ev, []).filter(e => e.qi === r2.qi), cap: jp(r2.cap, null),
       players: ps.map(p => { const an = p.aq === r2.qi && r2.qi >= 0; return { seat: p.seat, name: p.name || '', team: p.team, score: p.score, answered: an, choice: showAns && an ? p.choice : null, ok: showAns && an ? !!p.ok : null, pts: showAns && an ? p.pts : 0 }; }),
     });
   }
@@ -221,18 +240,20 @@ async function api(req, env, url) {
 // 公布答案時結算：佔領地盤、全隊答對加成
 async function settle(db, room) {
   const ps = (await db.prepare('SELECT * FROM players WHERE code=?').bind(room.code).all()).results;
-  const land = jp(room.land, {}), tb = jp(room.tb, [0, 0, 0, 0]);
+  const land = jp(room.land, {}), tb = jp(room.tb, [0, 0, 0, 0]), shield = jp(room.shield, {});
+  const saves = jp(room.ev, []).filter(e => e.qi === room.qi && e.item === 'save');
   const stat = [0, 1, 2, 3].map(k => {
     const ms = ps.filter(p => p.team === k), n = ms.length;
-    const c = ms.filter(p => p.aq === room.qi && p.ok).length, pts = ms.reduce((s, p) => s + (p.aq === room.qi ? p.pts : 0), 0);
-    return { k, n, c, rate: n ? c / n : 0, avg: n ? pts / n : 0 };
+    const c0 = ms.filter(p => p.aq === room.qi && p.ok).length, c = Math.min(n, c0 + saves.filter(e => e.team === k).length), pts = ms.reduce((s, p) => s + (p.aq === room.qi ? p.pts : 0), 0);
+    return { k, n, c, c0, rate: n ? c / n : 0, avg: n ? pts / n : 0 };
   });
   // 答對率最高的隊佔領這題的元素；同分比這題平均得分
   const best = stat.filter(s => s.c > 0).sort((a, b) => b.rate - a.rate || b.avg - a.avg)[0];
-  const cap = { qi: room.qi, el: room.el, team: null, from: null, link: 0, full: [], rate: stat.map(s => ({ n: s.n, c: s.c })) };
+  const cap = { qi: room.qi, el: room.el, team: null, from: null, link: 0, full: [], rate: stat.map(s => ({ n: s.n, c: s.c, saved: s.c - s.c0 })) };
   if (best && room.el && POS[room.el]) {
     cap.team = best.k; cap.from = land[room.el] ?? null;
-    if (cap.from !== best.k) {
+    if (cap.from != null && cap.from !== best.k && shield[room.el]) cap.blocked = true;  // 惰性氣體保護，搶不走
+    else if (cap.from !== best.k) {
       land[room.el] = best.k;
       cap.link = Object.keys(land).some(e => e !== room.el && land[e] === best.k && adj(e, room.el)) ? RULES.LINK_PTS : 0;
       tb[best.k] += cap.link;
