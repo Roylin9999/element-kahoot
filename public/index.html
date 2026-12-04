@@ -121,6 +121,8 @@ const CONFIG = {
   MUSIC_VOL: 0.35,        // 背景音樂音量（0～1）
   SFX_VOL: 0.9,           // 音效音量（0～1）
   STUDENT_SFX: true,      // 學生平板要不要有答對／答錯音效（false = 關掉）
+  HARD_RATIO: 0.3,        // 🔥 難題佔幾成（0.3 = 15 題裡約 4～5 題；0 = 不出難題）
+  HARD_EXTRA_SEC: 5,      // 難題多給幾秒
 };
 // 題庫：[中文, 符號, 類別, 生活線索]；類別 metal 金字旁、gas 气字頭、stone 石字旁、water 有水
 const ELEMENTS = [
@@ -198,7 +200,40 @@ function makeQ0(type){
   const A=rnd(['metal','gas','stone']),three=shuffle(E.filter(x=>x.c===A)).slice(0,3),odd=rnd(E.filter(x=>x.c!==A));
   return {el:odd.s,...mk('找出不同類','哪一個和其他三個<b>不是同一類</b>？',lab(odd),three.map(lab),'',`${odd.zh}（${odd.s}）是${CATS[odd.c].rule}的${CATS[odd.c].name}；其他三個都是${CATS[A].rule}的${CATS[A].name}。`,'odd'+odd.s+three.map(x=>x.s).join(''))};
 }
-function buildSet(n){const T=['sort','zh2sym','sym2zh','note','odd'],out=[],seen=new Set();let g=0;while(out.length<n&&g++<900){const q=makeQ(T[out.length%T.length]);if(seen.has(q.key))continue;seen.add(q.key);out.push(q);}return shuffle(out);}
+/* ---------- 🔥 難題 ---------- */
+// 長得很像的符號（都在題庫裡）
+const LOOK=[['C','Co','Cu','Cr','Ca','Cl'],['N','Na','Ne','Ni'],['Ag','Au','Al','Ar'],['S','Si','Sn'],['P','Pt','Pb'],['B','Ba','Br'],['H','He','Hg'],['Mg','Mn'],['F','Fe']];
+// 金屬／非金屬判斷：矽、硼是類金屬，不放進這種題
+const METAL=E.filter(e=>e.c==='metal'||e.s==='Hg'), NONMETAL=E.filter(e=>(e.c==='gas'||e.c==='stone'||e.s==='Br')&&e.s!=='Si'&&e.s!=='B');
+const RULE='元素符號：第一個字母大寫，第二個字母小寫。';
+function lookAlike(e,n=3){const g=LOOK.find(x=>x.includes(e.s)),pool=g?shuffle(g.filter(x=>x!==e.s)):[];const more=distract(e,6).map(x=>x.s).filter(x=>!pool.includes(x));return pool.concat(more).slice(0,n);}
+function makeHard(type){
+  const ex=e=>`${e.zh}（${e.s}）｜${CATS[e.c].rule} → ${CATS[e.c].name}。${e.note}`;
+  if(type==='trap'){ const e=rnd(E.filter(x=>LOOK.some(g=>g.includes(x.s))));
+    return {el:e.s,...mk('符號陷阱',`「${e.zh}」的元素符號是？<br><small>小心長得很像的！</small>`,e.s,lookAlike(e),'symo',ex(e),'tr'+e.s)}; }
+  if(type==='case'){ const e=rnd(E.filter(x=>x.s.length===2)), s2=e.s;
+    const w=[s2.toUpperCase(),s2.toLowerCase(),s2[0].toLowerCase()+s2[1].toUpperCase()];
+    return {el:e.s,...mk('大小寫陷阱',`「${e.zh}」的元素符號，哪一個<b>寫法正確</b>？`,s2,w,'symo',`${RULE}「${e.zh}」要寫成 ${s2}。${s2==='Co'?'寫成 CO 就變成一氧化碳（碳和氧），不是鈷！':''}`,'cs'+e.s)}; }
+  if(type==='symsort'){ const e=rnd(E.filter(x=>x.s!=='Si'&&x.s!=='B')), f=c=>`<span class="rad">${CATS[c].rad}</span>${CATS[c].name}`;
+    return {el:e.s,...mk('只看符號分類',`<span class="big" style="font-size:2em">${e.s}</span><br>沒有中文！它常溫下是哪一類？`,f(e.c),Object.keys(CATS).filter(c=>c!==e.c).map(f),'',`${e.s} 是${ex(e)}`,'ss'+e.s)}; }
+  if(type==='notesym'){ const e=rnd(E);
+    return {el:e.s,...mk('線索找符號',`線索：${e.note}<br>它的<b>元素符號</b>是？`,e.s,lookAlike(e),'symo',ex(e),'ns'+e.s)}; }
+  // 整組判斷：哪一組全部都是金屬（或全部都是非金屬）
+  const wantMetal=Math.random()<.5, good=wantMetal?METAL:NONMETAL, bad=wantMetal?NONMETAL:METAL, kind=wantMetal?'金屬':'非金屬';
+  const right=shuffle(good).slice(0,3), used=new Set(right.map(x=>x.s)), wrongs=[], odds=[];
+  while(wrongs.length<3){ const two=shuffle(good.filter(x=>!used.has(x.s))).slice(0,2), one=rnd(bad.filter(x=>!used.has(x.s)));
+    [...two,one].forEach(x=>used.add(x.s)); wrongs.push(shuffle([...two,one])); odds.push(one); }
+  const fmt=g=>g.map(x=>x.s).join('、');
+  return {el:right[0].s,...mk('整組判斷',`哪一組<b>全部都是${kind}</b>？（只看符號）`,fmt(right),wrongs.map(fmt),'symo',
+    `${fmt(right)} 是 ${right.map(x=>x.zh).join('、')}，全部都是${kind}。其他組各有一個不是：${odds.map(x=>`${x.s}（${x.zh}）`).join('、')}。${right.concat(odds).some(x=>x.s==='Hg')?'別忘了汞（Hg）是液態<b>金屬</b>！':''}${right.concat(odds).some(x=>x.s==='Br')?'溴（Br）是液態<b>非金屬</b>！':''}`,'grp'+fmt(right))};
+}
+function buildSet(n){const T=['sort','zh2sym','sym2zh','note','odd'],HT=['trap','case','symsort','notesym','group'],out=[],seen=new Set();
+  const nh=Math.round(n*CONFIG.HARD_RATIO); let g=0;
+  while(out.length<n-nh&&g++<900){const q=makeQ(T[out.length%T.length]);if(seen.has(q.key))continue;seen.add(q.key);out.push(q);}
+  const hard=[]; g=0; const ht=shuffle(HT);
+  while(hard.length<nh&&g++<900){const q=makeHard(ht[hard.length%ht.length]);if(seen.has(q.key))continue;seen.add(q.key);q.hard=true;q.tag='🔥 難題｜'+q.tag;hard.push(q);}
+  const o=shuffle(out); hard.forEach(q=>o.splice(1+Math.floor(Math.random()*o.length),0,q));  // 第 1 題不放難題
+  return o;}
 
 /* ---------- 道具、地圖 ---------- */
 const ITEM={cut:{ic:'✂️',name:'刪去卡',desc:'刪掉兩個錯的選項'},dbl:{ic:'⚡',name:'雙倍卡',desc:'這題得分 ×2'},ice:{ic:'❄️',name:'冰凍卡',desc:'讓一隊 3 秒不能作答'}};
@@ -291,7 +326,7 @@ function renderPlay(s){
     else { const cut=cutLocal&&cutLocal.qi===s.qi?cutLocal.cut:[], dbl=dblLocal===s.qi, its=s.items||[];
       const tray=aiming?`<div class="card center" style="padding:12px;--c:var(--cyan)"><div class="label">❄️ 要冰凍哪一隊？</div><div class="tray">${s.teamsLeft.map(k=>`<button class="itm" data-ice="${k}" data-c="${TEAMS[k].c}" style="box-shadow:3px 3px 0 var(--c)">${TEAMS[k].name}</button>`).join('')}<button class="itm" data-ice="x">取消</button></div></div>`
         : its.length?`<div class="tray">${its.map((it,i)=>`<button class="itm" data-use="${it}" title="${ITEM[it].desc}">${ITEM[it].ic} ${ITEM[it].name}</button>`).join('')}</div>`:'';
-      h=`<div class="row" style="justify-content:space-between"><span class="pill">第 ${s.qi+1} / ${s.total} 題</span>${dbl?'<span class="dblon">⚡ 雙倍中</span>':''}<span class="timer" id="ptimer" style="font-size:30px">${Math.ceil(s.remain/1000)}</span></div>
+      h=`<div class="row" style="justify-content:space-between"><span class="pill">第 ${s.qi+1} / ${s.total} 題</span>${s.q.hard?`<span class="dblon" style="background:#ffd0da">🔥 難題 ×${s.rules.HARD_MULT}</span>`:''}${dbl?'<span class="dblon">⚡ 雙倍中</span>':''}<span class="timer" id="ptimer" style="font-size:30px">${Math.ceil(s.remain/1000)}</span></div>
       <div class="bar"><i id="pbar" data-dur="${s.dur}" style="width:${s.remain/s.dur*100}%"></i></div>
       <div class="card" style="padding:12px;--c:var(--yellow)"><div class="qtext" style="font-size:clamp(18px,4.6vw,26px)">${s.q.html}</div></div>
       ${tray}${optHTML(s.q,()=>'',i=>cut.includes(i)?'cutx':'','button')}
@@ -363,7 +398,7 @@ function hostRun(){
     if(!revealing && (r<=0 || (n>0&&a===n))){ revealing=true; hostDo('reveal'); } },200));
 }
 async function hostDo(action,extra={}){ try{ hs=await call('host',{code:H.code,key:H.key,action,...extra}); last=''; renderHost(); }catch(e){} }
-async function nextQuestion(){ const qi=hs.qi+1, q=H.qs[qi]; revealing=false; await hostDo('question',{qi,q:{tag:q.tag,html:q.html,opts:q.opts,cls:q.cls},answer:q.answer,el:q.el,dur:H.dur}); }
+async function nextQuestion(){ const qi=hs.qi+1, q=H.qs[qi]; revealing=false; await hostDo('question',{qi,q:{tag:q.tag,html:q.html,opts:q.opts,cls:q.cls,hard:!!q.hard},answer:q.answer,el:q.el,dur:H.dur+(q.hard?CONFIG.HARD_EXTRA_SEC*1000:0)}); }
 // 隊伍分數 = 隊員平均分（各隊人數不同，用平均才公平）＋ 地盤 ＋ 加成（伺服器算好）
 function teamBar(){const T=hs.teams, top=Math.max(...T.map(t=>t.total));
   return `<div class="label">隊伍分數＝隊員平均分＋地盤（每格 ${hs.rules.LAND_PTS}）＋加成</div><div class="teams">${TEAMS.map((t,k)=>`<div class="team tsum ${top>0&&T[k].total===top?'lead':''}" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="pts">${T[k].total}</div><div class="bd">平均 ${T[k].avg}＋地盤 ${T[k].cells} 格＋加成 ${T[k].bonus}</div><div class="bd">${T[k].n} 人</div></div>`).join('')}</div>`;}
@@ -401,9 +436,9 @@ function renderHost(){
         <div class="row" style="justify-content:flex-end"><button class="btn" id="go" ${ps.length?'':'disabled'}>開始！（${H.qs.length} 題）</button></div></div>`;
   } else if(hs.phase==='question'){
     const a=ps.filter(p=>p.answered).length;
-    h=`<div class="row" style="justify-content:space-between"><span class="qtag">第 ${hs.qi+1} / ${hs.total} 題｜${q.tag}</span><span class="pill" style="font-size:22px">已作答 ${a} / ${ps.length}</span></div>
+    h=`<div class="row" style="justify-content:space-between"><span class="qtag" ${q.hard?'style="background:var(--bad);color:#fff"':''}>第 ${hs.qi+1} / ${hs.total} 題｜${q.tag}${q.hard?`｜得分 ×${hs.rules.HARD_MULT}`:''}</span><span class="pill" style="font-size:22px">已作答 ${a} / ${ps.length}</span></div>
        <div class="bar"><i id="hbar" style="width:${hs.remain/hs.dur*100}%"></i></div>
-       <div class="card" style="--c:var(--yellow)"><div class="row" style="flex-wrap:nowrap;justify-content:space-between;align-items:flex-start"><div class="qtext">${q.html}</div><div class="timer" id="htimer">${Math.ceil(hs.remain/1000)}</div></div></div>
+       <div class="card" style="--c:${q.hard?'var(--bad)':'var(--yellow)'}"><div class="row" style="flex-wrap:nowrap;justify-content:space-between;align-items:flex-start"><div class="qtext">${q.html}</div><div class="timer" id="htimer">${Math.ceil(hs.remain/1000)}</div></div></div>
        ${optHTML(q)}
        ${hs.frozen.some(f=>f>300)?`<div class="ann" style="--c:var(--cyan);--t:#e1f5ff">❄️ 冰凍中：${hs.frozen.map((f,k)=>f>300?TEAMS[k].name:'').filter(Boolean).join('、')}</div>`:''}
        ${hs.ev.length?`<div class="feed">${hs.ev.map(e=>`<div data-c="${TEAMS[e.team].c}">${ITEM[e.item].ic} ${pad2(e.seat)} ${esc(e.name)}（${TEAMS[e.team].name}）${e.item==='ice'?`冰凍了 ${TEAMS[e.target].name}！`:`用了${ITEM[e.item].name}`}</div>`).join('')}</div>`:''}

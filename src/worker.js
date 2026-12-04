@@ -8,6 +8,7 @@ const RULES = {
   ITEM_MAX: 2,     // 每人最多同時拿幾張
   ICE_MS: 3000,    // 冰凍卡讓對手隊伍幾毫秒不能作答
   TEAM_MAX: 5,     // 每隊最多幾個人
+  HARD_MULT: 1.5,  // 🔥 難題的得分倍數
 };
 // 元素在週期表上的位置 [週期(列), 族(欄)]，用來畫地圖和判斷相鄰
 const POS = {
@@ -115,7 +116,7 @@ async function api(req, env, url) {
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, seat).first();
     if (!p || p.token !== url.searchParams.get('token')) return J({ error: 'kicked' }, 403);
     const answered = p.aq === room.qi && room.qi >= 0;
-    const out = { phase: room.phase, qi: room.qi, total: room.total, team: p.team, answered, choice: answered ? p.choice : null, items: jp(p.items, []) };
+    const out = { phase: room.phase, qi: room.qi, total: room.total, team: p.team, answered, choice: answered ? p.choice : null, items: jp(p.items, []), rules: RULES };
     if (room.phase === 'question') {
       out.q = JSON.parse(room.q); out.remain = Math.max(0, room.qstart + room.dur - now); out.dur = room.dur;
       out.score = p.score - (answered ? p.pts : 0);
@@ -131,7 +132,6 @@ async function api(req, env, url) {
       const ps = await allPlayers(room.code);
       out.rank = ps.filter(x => x.score > p.score).length + 1; out.n = ps.length;
       out.teams = teamTotals(room, ps);
-      out.rules = RULES;
     }
     return J(out);
   }
@@ -145,7 +145,7 @@ async function api(req, env, url) {
     if (p.aq === room.qi) return J({ ok: true, dup: true });
     if (frzLeft(room)[p.team] > 300) return J({ error: 'frozen' }, 409);
     const cfg = JSON.parse(room.cfg), mult = (cfg.levels[p.seat - 1] || 10) / 10, choice = +body.choice, ok = choice === room.answer;
-    const pts = ok ? Math.round((500 + 500 * Math.max(0, 1 - elapsed / room.dur)) * mult * (p.dbl === room.qi ? 2 : 1)) : 0;
+    const pts = ok ? Math.round((500 + 500 * Math.max(0, 1 - elapsed / room.dur)) * mult * (p.dbl === room.qi ? 2 : 1) * (jp(room.q, {}).hard ? RULES.HARD_MULT : 1)) : 0;
     const streak = ok ? p.streak + 1 : 0;
     let items = jp(p.items, []), gq = p.gq, gi = p.gi;
     if (ok && streak % RULES.ITEM_EVERY === 0 && items.length < RULES.ITEM_MAX) {  // 連對送道具
