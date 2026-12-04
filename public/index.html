@@ -79,6 +79,31 @@ h1{margin:0;font-size:clamp(22px,4vw,30px);font-weight:900}h1 em{font-style:norm
 .score{font-family:var(--sym);font-weight:700;font-size:clamp(56px,14vw,96px);line-height:1;color:var(--pink)}
 .pill{background:var(--card);border:2.5px solid var(--sh);border-radius:999px;padding:4px 16px;font-family:var(--sym);font-weight:700}
 .good{color:var(--green)}.badc{color:var(--bad)}
+/* 地盤地圖 */
+.map{display:grid;grid-template-columns:repeat(18,1fr);gap:clamp(3px,.4vw,6px)}
+.cell{aspect-ratio:1;border:2px solid #d9cfe8;border-radius:clamp(6px,.7vw,10px);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;min-width:0}
+.cell b{font-family:var(--sym);font-size:clamp(12px,1.6vw,26px);color:#b8aecb}.cell small{font-size:clamp(8px,.8vw,13px);color:#b8aecb;font-weight:900;margin-top:2px}
+.cell.own{background:var(--c);border-color:var(--sh);box-shadow:2px 2px 0 var(--sh)}.cell.own b,.cell.own small{color:#fff}
+.cell.hl{animation:grab 1.2s ease-in-out 3;outline:4px solid var(--yellow);outline-offset:2px;z-index:1}
+@keyframes grab{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+.mapkey{display:flex;gap:14px;flex-wrap:wrap;font-weight:900;font-size:14px}.mapkey span{display:flex;align-items:center;gap:6px}.mapkey i{width:14px;height:14px;border-radius:4px;background:var(--c);border:2px solid var(--sh)}
+/* 公告 */
+.ann{border:3px solid var(--sh);border-radius:20px;padding:8px 18px;background:var(--t,#fff);box-shadow:5px 5px 0 var(--c,var(--sh));font-weight:900;font-size:clamp(18px,2vw,30px);display:flex;align-items:center;gap:14px;animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.ann img{width:clamp(56px,6vw,90px);height:auto}
+.ann .sym{color:var(--c)}
+.feed{display:flex;flex-direction:column;gap:6px}.feed div{border:2px solid var(--sh);background:var(--t);border-radius:14px;padding:6px 14px;font-weight:900;font-size:clamp(16px,1.8vw,24px);animation:pop .4s both}
+.icechip{display:inline-block;margin-left:8px;background:#bfe9ff;border:2px solid var(--sh);border-radius:999px;padding:0 10px;font-size:.8em}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;font-size:clamp(16px,1.6vw,22px);font-weight:700}.rules b{color:var(--pink)}
+@media (max-width:760px){.rules{grid-template-columns:1fr}}
+.tsum .bd{font-size:13px;color:var(--muted);font-weight:900}
+/* 學生：道具與冰凍 */
+.tray{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.itm{border:2.5px solid var(--sh);border-radius:14px;background:#fff;box-shadow:3px 3px 0 var(--purple);padding:6px 14px;font-weight:900;font-size:16px}
+.itm:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--purple)}
+.ice{position:fixed;inset:0;background:rgba(170,225,255,.88);backdrop-filter:blur(3px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:50;text-align:center;font-weight:900}
+.ice .n{font-family:var(--sym);font-size:110px;line-height:1;color:#0b6fa8}
+.o.cutx{opacity:.15;pointer-events:none;text-decoration:line-through}
+.dblon{background:var(--yellow);border:2.5px solid var(--sh);border-radius:999px;padding:2px 14px;font-weight:900}
 @media (max-width:760px){.teams{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -163,16 +188,32 @@ const optHTML=(q,extra=()=>'' ,cls=()=>'',tag='div')=>`<div class="opts">${q.opt
 function distract(e,n=3){const o=E.filter(x=>x!==e),same=shuffle(o.filter(x=>x.c===e.c)),diff=shuffle(o.filter(x=>x.c!==e.c));return shuffle(same.slice(0,2).concat(diff).slice(0,n));}
 const lab=e=>`${e.zh} <span class="sym">${e.s}</span>`;
 function mk(tag,html,right,wrong,cls,explain,key){const all=shuffle([right,...wrong]);return{tag,html,opts:all,answer:all.indexOf(right),cls,explain,key};}
-function makeQ(type){
+function makeQ(type){ const q=makeQ0(type); return q; }
+function makeQ0(type){
   const e=rnd(E), ex=`${e.zh}（${e.s}）｜${CATS[e.c].rule} → ${CATS[e.c].name}。${e.note}`;
-  if(type==='sort'){const f=c=>`<span class="rad">${CATS[c].rad}</span>${CATS[c].name}`;return mk('看部首分類',`<span class="bigchar">${e.zh}</span>它常溫下是哪一類？`,f(e.c),Object.keys(CATS).filter(c=>c!==e.c).map(f),'',ex,'sort'+e.s);}
-  if(type==='zh2sym') return mk('中文找符號',`「${e.zh}」的元素符號是？`,e.s,distract(e).map(x=>x.s),'symo',ex,'zs'+e.s);
-  if(type==='sym2zh') return mk('符號找中文',`<span class="big">${e.s}</span> 的中文是？`,e.zh,distract(e).map(x=>x.zh),'',ex,'sz'+e.s);
-  if(type==='note') return mk('生活線索',`線索：${e.note}<br>這是哪一個元素？`,lab(e),distract(e).map(lab),'',ex,'nt'+e.s);
+  if(type==='sort'){const f=c=>`<span class="rad">${CATS[c].rad}</span>${CATS[c].name}`;return {...mk('看部首分類',`<span class="bigchar">${e.zh}</span>它常溫下是哪一類？`,f(e.c),Object.keys(CATS).filter(c=>c!==e.c).map(f),'',ex,'sort'+e.s),el:e.s};}
+  if(type==='zh2sym') return {el:e.s,...mk('中文找符號',`「${e.zh}」的元素符號是？`,e.s,distract(e).map(x=>x.s),'symo',ex,'zs'+e.s)};
+  if(type==='sym2zh') return {el:e.s,...mk('符號找中文',`<span class="big">${e.s}</span> 的中文是？`,e.zh,distract(e).map(x=>x.zh),'',ex,'sz'+e.s)};
+  if(type==='note') return {el:e.s,...mk('生活線索',`線索：${e.note}<br>這是哪一個元素？`,lab(e),distract(e).map(lab),'',ex,'nt'+e.s)};
   const A=rnd(['metal','gas','stone']),three=shuffle(E.filter(x=>x.c===A)).slice(0,3),odd=rnd(E.filter(x=>x.c!==A));
-  return mk('找出不同類','哪一個和其他三個<b>不是同一類</b>？',lab(odd),three.map(lab),'',`${odd.zh}（${odd.s}）是${CATS[odd.c].rule}的${CATS[odd.c].name}；其他三個都是${CATS[A].rule}的${CATS[A].name}。`,'odd'+odd.s+three.map(x=>x.s).join(''));
+  return {el:odd.s,...mk('找出不同類','哪一個和其他三個<b>不是同一類</b>？',lab(odd),three.map(lab),'',`${odd.zh}（${odd.s}）是${CATS[odd.c].rule}的${CATS[odd.c].name}；其他三個都是${CATS[A].rule}的${CATS[A].name}。`,'odd'+odd.s+three.map(x=>x.s).join(''))};
 }
 function buildSet(n){const T=['sort','zh2sym','sym2zh','note','odd'],out=[],seen=new Set();let g=0;while(out.length<n&&g++<900){const q=makeQ(T[out.length%T.length]);if(seen.has(q.key))continue;seen.add(q.key);out.push(q);}return shuffle(out);}
+
+/* ---------- 道具、地圖 ---------- */
+const ITEM={cut:{ic:'✂️',name:'刪去卡',desc:'刪掉兩個錯的選項'},dbl:{ic:'⚡',name:'雙倍卡',desc:'這題得分 ×2'},ice:{ic:'❄️',name:'冰凍卡',desc:'讓一隊 3 秒不能作答'}};
+const EL=Object.fromEntries(E.map(e=>[e.s,e]));
+const mapHTML=(pos,land,hl)=>`<div class="map">${Object.entries(pos).map(([sy,[r,c]])=>{const t=land[sy];return `<div class="cell ${t!=null?'own':''} ${sy===hl?'hl':''}" ${t!=null?`data-c="${TEAMS[t].c}"`:''} style="grid-row:${r};grid-column:${c}"><b>${sy}</b><small>${EL[sy]?EL[sy].zh:''}</small></div>`;}).join('')}</div>`;
+// 公布答案時的地盤／全隊加成公告
+function capHTML(cap,R,mine){
+  if(!cap) return ''; const el=EL[cap.el]||{zh:''}; let h='';
+  if(cap.team==null) h+=`<div class="ann" style="--c:var(--muted);--t:#fff">😶 沒有隊伍答對，${el.zh} <span class="sym">${cap.el}</span> 沒人佔領</div>`;
+  else if(mine==null||mine===cap.team||mine===cap.from){ const t=TEAMS[cap.team];
+    const msg=cap.same?`守住了 ${el.zh} <span class="sym">${cap.el}</span>！`:cap.from!=null?`搶走${TEAMS[cap.from].name}的 ${el.zh} <span class="sym">${cap.el}</span>！`:`佔領了 ${el.zh} <span class="sym">${cap.el}</span>！`;
+    h+=`<div class="ann" data-c="${t.c}"><img src="img/${t.img}.webp" alt=""><span>${t.name} ${msg}${cap.same?'':`<br><small style="font-size:.7em">地盤 +${R.LAND_PTS}${cap.link?`　連線加成 +${cap.link}`:''}</small>`}</span></div>`; }
+  cap.full.forEach(k=>{ if(mine==null||mine===k) h+=`<div class="ann" data-c="${TEAMS[k].c}">🎉 ${TEAMS[k].name} 全隊答對！ +${R.FULL_PTS}</div>`; });
+  return h;
+}
 
 /* ---------- QR Code ---------- */
 function qrSVG(text){ try{ const q=qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:8,margin:2,scalable:true}); }catch(e){ return ''; } }
@@ -220,7 +261,7 @@ function home(msg=''){
 }
 
 /* ================= 學生端 ================= */
-let timers=[], me=null, last='', localEnd=0, sent=null;
+let timers=[], me=null, last='', localEnd=0, sent=null, frzEnd=0, aiming=false, cutLocal=null, dblLocal=false;
 function stopAll(){timers.forEach(clearInterval);timers=[];}
 function play(){
   stopAll(); me=LS.get('me',null); if(!me) return home(); last=''; sent=null;
@@ -229,12 +270,17 @@ function play(){
   const tick=async()=>{try{const s=await call(`state?code=${me.code}&seat=${me.seat}&token=${me.token}`);renderPlay(s);}
     catch(e){ if(e.status===403||e.status===404){LS.del('me');home(e.status===403?'你被移出房間了，請重新加入。':'這個房間已經結束了。');} }};
   tick(); timers.push(setInterval(tick,CONFIG.POLL_MS));
-  timers.push(setInterval(()=>{const t=$('ptimer'); if(t&&localEnd){const r=Math.max(0,localEnd-Date.now()); t.textContent=Math.ceil(r/1000); const b=$('pbar'); if(b) b.style.width=(r/(+b.dataset.dur)*100)+'%';}},200));
+  timers.push(setInterval(()=>{const f=$('icen'); if(f){const r=frzEnd-Date.now(); if(r<=0){last='';$('icebox')?.remove();} else f.textContent=Math.ceil(r/1000);}
+    const t=$('ptimer'); if(t&&localEnd){const r=Math.max(0,localEnd-Date.now()); t.textContent=Math.ceil(r/1000); const b=$('pbar'); if(b) b.style.width=(r/(+b.dataset.dur)*100)+'%';}},200));
 }
+function alertLine(m){ const v=$('pv'); if(!v) return; const d=document.createElement('p'); d.className='err'; d.style.textAlign='center'; d.textContent=m; v.prepend(d); setTimeout(()=>d.remove(),2500); }
 function teamBadge(){const t=TEAMS[me.team];return `<div class="row" data-c="${t.c}" style="justify-content:center"><img src="img/${t.img}.webp" style="width:90px;height:90px;object-fit:contain" alt=""><div class="big" style="color:var(--c)">${t.name}</div></div>`;}
 function renderPlay(s){
   if(sent&&sent.qi===s.qi&&!s.answered&&s.phase==='question'){s.answered=true;s.choice=sent.choice;}
-  const sig=[s.phase,s.qi,s.answered,s.choice].join('|'); if(sig===last){return;} last=sig;
+  if(s.phase==='question'){ if(s.cut) cutLocal={qi:s.qi,cut:s.cut}; if(s.dbl) dblLocal=s.qi; }
+  const frozen=s.phase==='question'&&!s.answered&&s.frozen>300;
+  const sig=[s.phase,s.qi,s.answered,s.choice,frozen,(s.items||[]).join(),aiming].join('|'); if(sig===last){return;} last=sig;
+  if(frozen) frzEnd=Date.now()+s.frozen;
   if(s.team!=null && s.team!==me.team){ me.team=s.team; LS.set('me',me); }
   const v=$('pv'); if(!v) return; let h='';
   if(s.phase==='lobby') h=`<div class="card center" style="--c:var(--green)">${teamBadge()}<div class="big">加入成功！</div><p class="muted">看大螢幕，等老師開始</p>
@@ -242,23 +288,37 @@ function renderPlay(s){
   else if(s.phase==='question'){
     localEnd=Date.now()+s.remain;
     if(s.answered) h=`<div class="card center" style="--c:var(--cyan)"><img src="img/A5.webp" style="width:140px" alt=""><div class="big">已送出！</div><p class="muted">等時間到看答案</p></div>`;
-    else h=`<div class="row" style="justify-content:space-between"><span class="pill">第 ${s.qi+1} / ${s.total} 題</span><span class="timer" id="ptimer" style="font-size:30px">${Math.ceil(s.remain/1000)}</span></div>
+    else { const cut=cutLocal&&cutLocal.qi===s.qi?cutLocal.cut:[], dbl=dblLocal===s.qi, its=s.items||[];
+      const tray=aiming?`<div class="card center" style="padding:12px;--c:var(--cyan)"><div class="label">❄️ 要冰凍哪一隊？</div><div class="tray">${s.teamsLeft.map(k=>`<button class="itm" data-ice="${k}" data-c="${TEAMS[k].c}" style="box-shadow:3px 3px 0 var(--c)">${TEAMS[k].name}</button>`).join('')}<button class="itm" data-ice="x">取消</button></div></div>`
+        : its.length?`<div class="tray">${its.map((it,i)=>`<button class="itm" data-use="${it}" title="${ITEM[it].desc}">${ITEM[it].ic} ${ITEM[it].name}</button>`).join('')}</div>`:'';
+      h=`<div class="row" style="justify-content:space-between"><span class="pill">第 ${s.qi+1} / ${s.total} 題</span>${dbl?'<span class="dblon">⚡ 雙倍中</span>':''}<span class="timer" id="ptimer" style="font-size:30px">${Math.ceil(s.remain/1000)}</span></div>
       <div class="bar"><i id="pbar" data-dur="${s.dur}" style="width:${s.remain/s.dur*100}%"></i></div>
       <div class="card" style="padding:12px;--c:var(--yellow)"><div class="qtext" style="font-size:clamp(18px,4.6vw,26px)">${s.q.html}</div></div>
-      ${optHTML(s.q,()=>'',()=>'','button')}`;
+      ${tray}${optHTML(s.q,()=>'',i=>cut.includes(i)?'cutx':'','button')}
+      ${frozen?`<div class="ice" id="icebox"><div style="font-size:60px">❄️</div><div class="big">你們隊被冰凍了！</div><div class="n" id="icen">${Math.ceil(s.frozen/1000)}</div></div>`:''}`; }
   } else {
     const head = s.qi<0 ? '' : s.answered ? (s.ok?`<img src="img/A4.webp" style="width:150px" alt=""><div class="big good">答對了！ +${s.pts}</div>${s.streak>=2?`<span class="pill">連對 ${s.streak} 題</span>`:''}`
        :`<img src="img/A7.webp" style="width:150px" alt=""><div class="big badc">答錯了</div>`) : `<img src="img/A7.webp" style="width:150px" alt=""><div class="big badc">來不及作答</div>`;
+    const gain = s.gain&&ITEM[s.gain] ? `<div class="ann" style="--c:var(--purple);--t:#f3ecff;font-size:20px;flex-direction:column;gap:2px">🎁 連對 ${s.rules.ITEM_EVERY} 題！拿到 ${ITEM[s.gain].ic} ${ITEM[s.gain].name}<br><small style="font-size:.75em">${ITEM[s.gain].desc}，下一題作答前可以用</small></div>`:'';
+    const capm = s.phase==='reveal' ? capHTML(s.cap,s.rules,me.team).replace(/class="ann"/g,'class="ann" style="font-size:18px"') : '';
     const ans = s.q&&s.answer!=null ? `<p class="muted">正確答案：<span style="color:var(--ink)">${s.q.opts[s.answer]}</span></p>`:'';
-    const top=Math.max(...s.teams);
-    h=`<div class="card center" style="--c:var(--pink)">${s.phase==='end'?'<div class="qtag" style="align-self:center">比賽結束！</div>':''}${head}${ans}
+    const tt=s.teams.map(t=>t.total), top=Math.max(...tt);
+    h=`<div class="card center" style="--c:var(--pink)">${s.phase==='end'?'<div class="qtag" style="align-self:center">比賽結束！</div>':''}${head}${ans}${gain}${capm}
        <div class="score">${s.score}</div><p class="muted">目前第 ${s.rank} 名（共 ${s.n} 人）</p>
-       <div class="teams" style="width:100%">${TEAMS.map((t,k)=>`<div class="team ${top>0&&s.teams[k]===top?'lead':''}" data-c="${t.c}" style="${k===me.team?'border-width:5px':''}"><div class="tn" style="font-size:14px">${t.name}</div><div class="pts" style="font-size:26px">${s.teams[k]}</div><div class="muted" style="font-size:11px">平均</div></div>`).join('')}</div></div>`;
+       <div class="teams" style="width:100%">${TEAMS.map((t,k)=>`<div class="team ${top>0&&tt[k]===top?'lead':''}" data-c="${t.c}" style="${k===me.team?'border-width:5px':''}"><div class="tn" style="font-size:14px">${t.name}</div><div class="pts" style="font-size:26px">${tt[k]}</div><div class="muted" style="font-size:11px">地盤 ${s.teams[k].cells} 格</div></div>`).join('')}</div></div>`;
   }
   if(CONFIG.STUDENT_SFX && s.phase==='reveal' && s.qi>=0) SND.fx(s.answered&&s.ok?'correct':'wrong');
   v.innerHTML=h;
   if(s.phase==='lobby') bindPick(v,async t=>{ try{ const r=await call('join',{code:me.code,seat:me.seat,name:me.name,team:t,token:me.token}); me.team=r.team; LS.set('me',me); last=''; }catch(e){} });
-  v.querySelectorAll('button.o').forEach(b=>b.onclick=async()=>{
+  v.querySelectorAll('[data-use]').forEach(b=>b.onclick=async()=>{ const it=b.dataset.use;
+    if(it==='ice'){ aiming=true; last=''; renderPlay(s); return; }
+    b.disabled=true; try{ const r=await call('use',{code:me.code,seat:me.seat,token:me.token,qi:s.qi,item:it});
+      if(it==='cut') cutLocal={qi:s.qi,cut:r.cut}; if(it==='dbl') dblLocal=s.qi; s.items=s.items.filter((x,i)=>i!==s.items.indexOf(it)); if(CONFIG.STUDENT_SFX) SND.fx('tap'); last=''; renderPlay(s);
+    }catch(e){ b.disabled=false; b.textContent=e.message; } });
+  v.querySelectorAll('[data-ice]').forEach(b=>b.onclick=async()=>{ aiming=false; if(b.dataset.ice==='x'){ last=''; renderPlay(s); return; }
+    try{ await call('use',{code:me.code,seat:me.seat,token:me.token,qi:s.qi,item:'ice',target:+b.dataset.ice}); s.items=s.items.filter((x,i)=>i!==s.items.indexOf('ice')); }catch(e){ alertLine(e.message); }
+    last=''; renderPlay(s); });
+  v.querySelectorAll('button.o').forEach(b=>b.onclick=async()=>{ aiming=false;
     const choice=+b.dataset.i; sent={qi:s.qi,choice}; last=''; if(CONFIG.STUDENT_SFX) SND.fx('tap');
     v.innerHTML=`<div class="card center" style="--c:var(--cyan)"><img src="img/A5.webp" style="width:140px" alt=""><div class="big">已送出！</div><p class="muted">等時間到看答案</p></div>`;
     try{await call('answer',{code:me.code,seat:me.seat,token:me.token,qi:s.qi,choice});}catch(e){}
@@ -266,7 +326,7 @@ function renderPlay(s){
 }
 
 /* ================= 老師主持台 ================= */
-let H=null, hs=null, hEnd=0, revealing=false, lastTick=0, prevPhase='', prevN=0;
+let H=null, hs=null, hEnd=0, revealing=false, lastTick=0, prevPhase='', prevN=0, prevEv=0;
 function hostSetup(){
   stopAll(); const saved=LS.get('host',null);
   app.className='wrap narrow';
@@ -303,10 +363,12 @@ function hostRun(){
     if(!revealing && (r<=0 || (n>0&&a===n))){ revealing=true; hostDo('reveal'); } },200));
 }
 async function hostDo(action,extra={}){ try{ hs=await call('host',{code:H.code,key:H.key,action,...extra}); last=''; renderHost(); }catch(e){} }
-async function nextQuestion(){ const qi=hs.qi+1, q=H.qs[qi]; revealing=false; await hostDo('question',{qi,q:{tag:q.tag,html:q.html,opts:q.opts,cls:q.cls},answer:q.answer,dur:H.dur}); }
-// 隊伍分數 = 隊員平均分（各隊人數不同，用平均才公平）
-function teamBar(){const sum=[0,0,0,0],n=[0,0,0,0]; hs.players.forEach(p=>{sum[p.team]+=p.score;n[p.team]++;}); const sc=sum.map((x,k)=>n[k]?Math.round(x/n[k]):0); const top=Math.max(...sc);
-  return `<div class="label">隊伍分數＝隊員平均分</div><div class="teams">${TEAMS.map((t,k)=>`<div class="team ${top>0&&sc[k]===top?'lead':''}" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="pts">${sc[k]}</div><div class="muted" style="font-size:14px">${n[k]} 人・總分 ${sum[k]}</div></div>`).join('')}</div>`;}
+async function nextQuestion(){ const qi=hs.qi+1, q=H.qs[qi]; revealing=false; await hostDo('question',{qi,q:{tag:q.tag,html:q.html,opts:q.opts,cls:q.cls},answer:q.answer,el:q.el,dur:H.dur}); }
+// 隊伍分數 = 隊員平均分（各隊人數不同，用平均才公平）＋ 地盤 ＋ 加成（伺服器算好）
+function teamBar(){const T=hs.teams, top=Math.max(...T.map(t=>t.total));
+  return `<div class="label">隊伍分數＝隊員平均分＋地盤（每格 ${hs.rules.LAND_PTS}）＋加成</div><div class="teams">${TEAMS.map((t,k)=>`<div class="team tsum ${top>0&&T[k].total===top?'lead':''}" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="pts">${T[k].total}</div><div class="bd">平均 ${T[k].avg}＋地盤 ${T[k].cells} 格＋加成 ${T[k].bonus}</div><div class="bd">${T[k].n} 人</div></div>`).join('')}</div>`;}
+function winHTML(){ const T=hs.teams, mx=Math.max(...T.map(t=>t.total)); const w=TEAMS.map((t,k)=>k).filter(k=>T[k].n&&T[k].total===mx);
+  return w.map(k=>`<div class="ann" data-c="${TEAMS[k].c}" style="justify-content:center;font-size:clamp(30px,4.5vw,64px)"><img src="img/${TEAMS[k].img}.webp" alt="" style="width:clamp(80px,9vw,140px)">🏆 ${TEAMS[k].name} 獲勝！</div>`).join(''); }
 const seen=new Set();
 function renderHost(){
   const v=$('hv'); if(!v||!hs) return; const ps=hs.players, q=hs.qi>=0?H.qs[hs.qi]:null;
@@ -321,13 +383,19 @@ function renderHost(){
     prevPhase=ph;
   }
   if(hs.phase==='lobby' && ps.length>prevN) SND.fx('join'); prevN=ps.length;
-  const sig=[hs.phase,hs.qi,ps.length,ps.filter(p=>p.answered).length,ps.map(p=>p.seat+p.name).join(',')].join('|'); if(sig===last) return; last=sig;
+  if(hs.phase==='question' && hs.ev.length>prevEv) SND.fx('join'); prevEv=hs.phase==='question'?hs.ev.length:0;
+  const sig=[hs.phase,hs.qi,ps.length,ps.filter(p=>p.answered).length,ps.map(p=>p.seat+p.name).join(','),hs.ev.length,hs.frozen.map(f=>f>300).join()].join('|'); if(sig===last) return; last=sig;
   let h='';
   if(hs.phase==='lobby'){
     const joinURL=`${location.origin}${location.pathname}?room=${H.code}`;
     h=`<div class="card center" style="--c:var(--pink)"><p class="big" style="margin:0">用平板掃 QR Code，輸入座號、名字、選隊伍就能加入</p>
        <div class="row" style="justify-content:center;gap:clamp(20px,4vw,60px)"><div class="qrbox">${qrSVG(joinURL)}</div>
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><p class="muted" style="font-size:20px">或打開網址輸入房號</p><p class="muted sym" style="font-size:22px;color:var(--ink)">${location.host}</p><div class="code">${H.code}</div></div></div></div>
+       <div class="card" style="--c:var(--yellow)"><div class="label">今天的玩法</div>
+        <div class="rules"><div>🚩 <b>搶地盤</b>：每題答對率最高的隊，佔領這題的元素（可以搶別隊的），格子連在一起再加分</div>
+        <div>🎉 <b>全隊答對</b>：同一隊全部答對，整隊加 ${hs.rules.FULL_PTS} 分</div>
+        <div>🎁 <b>道具卡</b>：連對 ${hs.rules.ITEM_EVERY} 題拿一張 —— ✂️ 刪去卡、⚡ 雙倍卡、❄️ 冰凍卡</div>
+        <div>⭐ 隊伍分數看<b>平均</b>，人少的隊不吃虧</div></div></div>
        <div class="card"><div class="label">已加入 ${ps.length} 人（點座號可以移除）</div>
         <div class="teams">${TEAMS.map((t,k)=>`<div class="team" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="seats">${ps.filter(p=>p.team===k).map(p=>`<button class="seat ${seen.has(p.seat+p.name)?'':'lobbyname'}" data-kick="${p.seat}">${who(p)}</button>`).join('')||'<span class="muted">等待加入</span>'}</div></div>`).join('')}</div>
         <div class="row" style="justify-content:flex-end"><button class="btn" id="go" ${ps.length?'':'disabled'}>開始！（${H.qs.length} 題）</button></div></div>`;
@@ -337,23 +405,27 @@ function renderHost(){
        <div class="bar"><i id="hbar" style="width:${hs.remain/hs.dur*100}%"></i></div>
        <div class="card" style="--c:var(--yellow)"><div class="row" style="flex-wrap:nowrap;justify-content:space-between;align-items:flex-start"><div class="qtext">${q.html}</div><div class="timer" id="htimer">${Math.ceil(hs.remain/1000)}</div></div></div>
        ${optHTML(q)}
+       ${hs.frozen.some(f=>f>300)?`<div class="ann" style="--c:var(--cyan);--t:#e1f5ff">❄️ 冰凍中：${hs.frozen.map((f,k)=>f>300?TEAMS[k].name:'').filter(Boolean).join('、')}</div>`:''}
+       ${hs.ev.length?`<div class="feed">${hs.ev.map(e=>`<div data-c="${TEAMS[e.team].c}">${ITEM[e.item].ic} ${pad2(e.seat)} ${esc(e.name)}（${TEAMS[e.team].name}）${e.item==='ice'?`冰凍了 ${TEAMS[e.target].name}！`:`用了${ITEM[e.item].name}`}</div>`).join('')}</div>`:''}
        <div class="seats">${ps.map(p=>`<span class="seat ${p.answered?'done':''}" data-c="${TEAMS[p.team].c}">${who(p)}</span>`).join('')}</div>
        <div class="row" style="justify-content:flex-end"><button class="ghost" id="rv">提早公布答案</button></div>`;
   } else if(hs.phase==='reveal'){
     const cnt=[0,0,0,0]; ps.forEach(p=>{if(p.choice!=null) cnt[p.choice]++;}); const okN=ps.filter(p=>p.ok).length;
-    h=`<div class="row" style="justify-content:space-between"><span class="qtag">第 ${hs.qi+1} / ${hs.total} 題｜答案揭曉</span><span class="pill" style="font-size:22px">答對 ${okN} / ${ps.length}</span></div>
+    h=`<div class="row" style="justify-content:space-between"><span class="qtag">第 ${hs.qi+1} / ${hs.total} 題｜答案揭曉</span><span class="row"><span class="pill" style="font-size:22px">答對 ${okN} / ${ps.length}</span><button class="btn" id="bd">看地盤和排行榜 →</button></span></div>
        <div class="card" style="--c:var(--green)"><div class="qtext">${q.html}</div><p class="muted" style="font-size:clamp(16px,1.8vw,24px);color:var(--ink)">${q.explain}</p></div>
        ${optHTML(q,i=>`<span class="cnt">${cnt[i]}</span>`,i=>i===q.answer?'right':'dim')}
-       <div class="row" style="justify-content:flex-end"><button class="btn" id="bd">看排行榜</button></div>`;
+       ${hs.cap&&hs.cap.qi===hs.qi?`<div class="row">${TEAMS.map((t,k)=>`<span class="seat" data-c="${t.c}">${t.name}<small>答對 ${hs.cap.rate[k].c}/${hs.cap.rate[k].n}</small></span>`).join('')}</div>${capHTML(hs.cap,hs.rules)}`:''}`;
   } else {
     const top=[...ps].sort((a,b)=>b.score-a.score);
     const end=hs.phase==='end', lastQ=hs.qi>=hs.total-1;
-    h=`<div class="row" style="justify-content:space-between"><span class="qtag">${end?'比賽結束！最後成績':`第 ${hs.qi+1} / ${hs.total} 題結束｜排行榜`}</span></div>
+    h=`<div class="row" style="justify-content:space-between"><span class="qtag">${end?'比賽結束！最後成績':`第 ${hs.qi+1} / ${hs.total} 題結束｜排行榜`}</span>${end?'':lastQ?'<button class="btn" id="fin">公布最後成績 🏆</button>':'<button class="btn" id="nx">下一題 →</button>'}</div>
+       ${end?winHTML():''}
        ${teamBar()}
+       <div class="card" style="--c:var(--yellow)"><div class="row" style="justify-content:space-between"><div class="label">元素地盤</div><div class="mapkey">${TEAMS.map((t,k)=>`<span data-c="${t.c}"><i></i>${t.name} ${hs.teams[k].cells} 格</span>`).join('')}</div></div>${mapHTML(hs.pos,hs.land,hs.cap&&hs.cap.qi===hs.qi&&!hs.cap.same?hs.cap.el:'')}</div>
        <div class="card" style="--c:var(--pink)"><div class="label">個人榜前 5 名</div><div class="rank">${top.slice(0,5).map((p,i)=>`<div class="rk" data-c="${TEAMS[p.team].c}"><span class="no">${i+1}</span>${pad2(p.seat)} ${esc(p.name)}<span class="muted">${TEAMS[p.team].name}</span><b>${p.score}</b></div>`).join('')}</div></div>
        ${end?`<div class="card"><div class="label">每位同學的分數（給老師加分用）</div><div class="tally">${ps.map(p=>`<span data-c="${TEAMS[p.team].c}">${pad2(p.seat)} ${esc(p.name)}<b>${p.score}</b></span>`).join('')}</div>
             <div class="row" style="justify-content:flex-end"><button class="btn" id="again">再開一場</button></div></div>`
-          :`<div class="row" style="justify-content:flex-end">${lastQ?'<button class="btn" id="fin">公布最後成績</button>':'<button class="btn" id="nx">下一題 →</button>'}</div>`}`;
+          :''}`;
   }
   v.innerHTML=h; if(hs.phase==='lobby') ps.forEach(p=>seen.add(p.seat+p.name));
   const on=(id,f)=>{const e=$(id); if(e) e.onclick=f;};
