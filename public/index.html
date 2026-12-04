@@ -280,9 +280,13 @@ function hostSetup(){
   ['cr','cs'].forEach(id=>$(id).onclick=ev=>{const b=ev.target.closest('.chip');if(!b)return;$(id).querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));});
   const val=id=>+$(id).querySelector('[aria-pressed=true]').dataset.v;
   $('mk').onclick=async()=>{ $('he').textContent='';
-    const cc=$('hc').value.trim(); let levels='',teams='';
-    if(cc){const m=cc.match(/^([0-3]{4,40})-([0-4]{4,40})$/); if(!m||m[1].length!==m[2].length){$('he').textContent='設定碼格式不對，請整段複製貼上。';return;} levels=m[1];teams=m[2]; LS.set('cfgcode',cc);} else LS.del('cfgcode');
-    try{const total=val('cr'); const r=await call('create',{levels,teams,size:CONFIG.CLASS_SIZE,total});
+    const cc=$('hc').value.trim().replace(/\s/g,''); let mults='';
+    if(cc){ const old=cc.match(/^([0-3]{4,40})-([0-4]{4,40})$/);  // 舊格式：等級 0～3
+      if(old) mults=[...old[1]].map(d=>['00','10','15','20'][d]).join('');
+      else if(/^(\d\d){4,40}$/.test(cc)) mults=cc;  // 新格式：每個座號兩位數＝倍率×10
+      else {$('he').textContent='設定碼格式不對，請整段複製貼上。';return;}
+      LS.set('cfgcode',cc);} else LS.del('cfgcode');
+    try{const total=val('cr'); const r=await call('create',{mults,size:CONFIG.CLASS_SIZE,total});
       H={code:r.code,key:r.key,qs:buildSet(total),dur:val('cs')*1000}; LS.set('host',H); hostRun();}catch(e){$('he').textContent=e.message;}};
   if(saved) $('resume').onclick=()=>{H=saved;hostRun();};
 }

@@ -11,9 +11,8 @@ async function init(db) {
   try { await db.prepare('ALTER TABLE players ADD COLUMN name TEXT').run(); } catch (e) { /* 已經有這欄 */ }
   ready = true;
 }
-// 設定碼裡的等級 → 得分倍率（1=×1、2=×1.5、3=×2）
-const MULT = { 1: 1, 2: 1.5, 3: 2 };
-const digits = s => String(s || '').replace(/[^0-4]/g, '').split('').map(Number);
+// 設定碼：每個座號兩位數 = 倍率×10（10=×1、15=×1.5、24=×2.4），00 = 名單外
+const pairs = s => (String(s || '').replace(/\D/g, '').match(/\d\d/g) || []).map(x => Math.min(50, +x));
 
 async function api(req, env, url) {
   const db = env.DB;
@@ -30,7 +29,7 @@ async function api(req, env, url) {
       db.prepare('DELETE FROM players WHERE code IN (SELECT code FROM rooms WHERE created<?)').bind(old),
       db.prepare('DELETE FROM rooms WHERE created<?').bind(old),
     ]);
-    const cfg = { levels: digits(body.levels).map(x => Math.min(x, 3)), teams: digits(body.teams), size: Math.max(4, Math.min(40, +body.size || 24)) };
+    const cfg = { levels: pairs(body.mults), size: Math.max(4, Math.min(40, +body.size || 24)) };
     let code;
     for (let i = 0; i < 20; i++) { code = String(1000 + Math.floor(Math.random() * 9000)); if (!(await getRoom(code))) break; }
     const key = rid(12);
@@ -91,7 +90,7 @@ async function api(req, env, url) {
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, +body.seat).first();
     if (!p || p.token !== body.token) return J({ error: 'kicked' }, 403);
     if (p.aq === room.qi) return J({ ok: true, dup: true });
-    const cfg = JSON.parse(room.cfg), mult = MULT[cfg.levels[p.seat - 1]] || 1, choice = +body.choice, ok = choice === room.answer;
+    const cfg = JSON.parse(room.cfg), mult = (cfg.levels[p.seat - 1] || 10) / 10, choice = +body.choice, ok = choice === room.answer;
     const pts = ok ? Math.round((500 + 500 * Math.max(0, 1 - elapsed / room.dur)) * mult) : 0;
     await db.prepare('UPDATE players SET aq=?, choice=?, pts=?, ok=?, score=score+?, streak=? WHERE code=? AND seat=? AND aq<>?')
       .bind(room.qi, choice, pts, ok ? 1 : 0, pts, ok ? p.streak + 1 : 0, room.code, p.seat, room.qi).run();
