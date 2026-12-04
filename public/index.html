@@ -309,7 +309,7 @@ function renderPlay(s){
   }
   if(CONFIG.STUDENT_SFX && s.phase==='reveal' && s.qi>=0) SND.fx(s.answered&&s.ok?'correct':'wrong');
   v.innerHTML=h;
-  if(s.phase==='lobby') bindPick(v,async t=>{ try{ const r=await call('join',{code:me.code,seat:me.seat,name:me.name,team:t,token:me.token}); me.team=r.team; LS.set('me',me); last=''; }catch(e){} });
+  if(s.phase==='lobby') bindPick(v,async t=>{ try{ const r=await call('join',{code:me.code,seat:me.seat,name:me.name,team:t,token:me.token}); me.team=r.team; LS.set('me',me); last=''; }catch(e){ last=''; renderPlay({...s}); alertLine(e.message); } });
   v.querySelectorAll('[data-use]').forEach(b=>b.onclick=async()=>{ const it=b.dataset.use;
     if(it==='ice'){ aiming=true; last=''; renderPlay(s); return; }
     b.disabled=true; try{ const r=await call('use',{code:me.code,seat:me.seat,token:me.token,qi:s.qi,item:it});
@@ -396,8 +396,8 @@ function renderHost(){
         <div>🎉 <b>全隊答對</b>：同一隊全部答對，整隊加 ${hs.rules.FULL_PTS} 分</div>
         <div>🎁 <b>道具卡</b>：連對 ${hs.rules.ITEM_EVERY} 題拿一張 —— ✂️ 刪去卡、⚡ 雙倍卡、❄️ 冰凍卡</div>
         <div>⭐ 隊伍分數看<b>平均</b>，人少的隊不吃虧</div></div></div>
-       <div class="card"><div class="label">已加入 ${ps.length} 人（點座號可以移除）</div>
-        <div class="teams">${TEAMS.map((t,k)=>`<div class="team" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}</div><div class="seats">${ps.filter(p=>p.team===k).map(p=>`<button class="seat ${seen.has(p.seat+p.name)?'':'lobbyname'}" data-kick="${p.seat}">${who(p)}</button>`).join('')||'<span class="muted">等待加入</span>'}</div></div>`).join('')}</div>
+       <div class="card"><div class="label">已加入 ${ps.length} 人（每隊最多 ${hs.rules.TEAM_MAX} 人，點座號可以移除）</div>
+        <div class="teams">${TEAMS.map((t,k)=>`<div class="team" data-c="${t.c}"><div class="tn"><img src="img/${t.img}.webp" alt="">${t.name}<span class="muted" style="margin-left:auto">${ps.filter(p=>p.team===k).length}/${hs.rules.TEAM_MAX}</span></div><div class="seats">${ps.filter(p=>p.team===k).map(p=>`<button class="seat ${seen.has(p.seat+p.name)?'':'lobbyname'}" data-kick="${p.seat}">${who(p)}</button>`).join('')||'<span class="muted">等待加入</span>'}</div></div>`).join('')}</div>
         <div class="row" style="justify-content:flex-end"><button class="btn" id="go" ${ps.length?'':'disabled'}>開始！（${H.qs.length} 題）</button></div></div>`;
   } else if(hs.phase==='question'){
     const a=ps.filter(p=>p.answered).length;

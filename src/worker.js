@@ -7,6 +7,7 @@ const RULES = {
   ITEM_EVERY: 3,   // 連對幾題得到一張道具卡
   ITEM_MAX: 2,     // 每人最多同時拿幾張
   ICE_MS: 3000,    // 冰凍卡讓對手隊伍幾毫秒不能作答
+  TEAM_MAX: 5,     // 每隊最多幾個人
 };
 // 元素在週期表上的位置 [週期(列), 族(欄)]，用來畫地圖和判斷相鄰
 const POS = {
@@ -91,14 +92,18 @@ async function api(req, env, url) {
     if (!(seat >= 1 && seat <= max)) return J({ error: `座號要在 1 到 ${max} 之間` }, 400);
     if (cfg.levels.length && !cfg.levels[seat - 1]) return J({ error: '這個座號不在名單裡，請確認座號' }, 400);
     const p = await db.prepare('SELECT * FROM players WHERE code=? AND seat=?').bind(room.code, seat).first();
+    const full = async t => (await db.prepare('SELECT COUNT(*) AS c FROM players WHERE code=? AND team=? AND seat<>?').bind(room.code, t, seat).first()).c >= RULES.TEAM_MAX;
+    const fullMsg = `${['金字旁隊', '气字頭隊', '石字旁隊', '有水隊'][pick]}已經滿 ${RULES.TEAM_MAX} 人了，請選別隊`;
     if (p) {
       if (p.token === body.token) {
         const team = room.phase === 'lobby' ? pick : p.team;  // 比賽開始後就不能換隊
+        if (team !== p.team && await full(team)) return J({ error: fullMsg }, 409);
         await db.prepare('UPDATE players SET name=?, team=? WHERE code=? AND seat=?').bind(name, team, room.code, seat).run();
         return J({ token: p.token, team, seat, name });
       }
       return J({ error: '這個座號已經有人加入了。如果是你本人換了平板，請老師在主持台把這個座號移除後再加入。' }, 409);
     }
+    if (await full(pick)) return J({ error: fullMsg }, 409);
     const team = pick, token = rid(10);
     await db.prepare('INSERT INTO players(code,seat,token,team,name,items) VALUES(?,?,?,?,?,?)').bind(room.code, seat, token, team, name, '[]').run();
     return J({ token, team, seat, name });
